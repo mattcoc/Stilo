@@ -5,7 +5,25 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.FlowRow
@@ -165,7 +183,8 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
     fun newFolder(parent: Folder?) = Folder(newId(), "", parent?.color ?: library.folders.size, parent?.id)
 
     val live = library.notebooks.filter { it.trashedAt == null }
-    val shown = run {
+    /** I quaderni di una sezione: una funzione, così durante il passaggio tra sezioni ognuna mostra i suoi. */
+    fun shownFor(section: String): List<NotebookMeta> {
         val base = when (section) {
             ALL -> live
             RECENT -> live.sortedByDescending { it.modified }.take(12)
@@ -174,12 +193,13 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
             else -> live.filter { it.folderId == section }
         }.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
         val collator = Collator.getInstance(Locale.ITALIAN)
-        when {
+        return when {
             section == TRASH -> base.sortedByDescending { it.trashedAt }
             settings.sortByName && section != RECENT -> base.sortedWith { a, b -> collator.compare(a.title, b.title) }
-            else -> base.sortedByDescending { it.modified }
+            else -> base.sortedByDescending { it.born }
         }
     }
+    val shown = shownFor(section)
 
     val sidebar: @Composable (close: () -> Unit) -> Unit = { close ->
         Sidebar(
@@ -204,7 +224,12 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (openDrawer != null) ToolButton(StiloIcons.Library, "Apri il menu", onClick = openDrawer)
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                AnimatedContent(
+                    section, Modifier.weight(1f), contentAlignment = Alignment.CenterStart, label = "titolo",
+                    transitionSpec = { fadeIn(tween(200, delayMillis = 40)) togetherWith fadeOut(tween(100)) using SizeTransform(clip = false) },
+                ) { section ->
+                val folder = tree[section]
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (folder != null) tree.path(folder.id).dropLast(1).forEach { up ->
                         Text(
                             up.name,
@@ -224,6 +249,7 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
                         },
                         Modifier.weight(1f, fill = false), style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
+                }
                 }
                 if (roomy) SearchField(query, Modifier.width(260.dp)) { query = it }
                 if (section != TRASH && section != RECENT) SortButton(settings.sortByName) { byName ->
@@ -250,6 +276,14 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            AnimatedContent(
+                section, label = "sezione",
+                transitionSpec = {
+                    (fadeIn(tween(240, delayMillis = 60)) + slideInVertically(tween(320)) { it / 28 }) togetherWith fadeOut(tween(110))
+                },
+            ) { section ->
+            val folder = tree[section]
+            val shown = shownFor(section)
             val subfolders = if (folder != null && query.isBlank()) tree.children(folder.id) else emptyList()
             if (shown.isEmpty() && subfolders.isEmpty()) {
                 Empty(section, query, live.isEmpty(), onNotebook = { creating = true }, onQuick = ::quickNote)
@@ -290,6 +324,7 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
                     }
                 }
             }
+            }
         }
         }
     }
@@ -306,7 +341,13 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
                 content { scope.launch { drawer.open() } }
             }
         }
-        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).widthIn(max = 480.dp))
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 24.dp).widthIn(max = 480.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SnackbarHost(snack)
+            UpdateBanner(app.updater)
+        }
     }
 
     notein?.let { state -> NoteinDialog(state, onDismiss = app.notein::dismiss) }
@@ -439,10 +480,11 @@ private fun SideItem(
     indent: Int = 0, folderRow: Boolean = false, expanded: Boolean? = null, onExpand: () -> Unit = {}, onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val fg = if (selected) scheme.onPrimaryContainer else scheme.onSurface
+    val fg by animateColorAsState(if (selected) scheme.onPrimaryContainer else scheme.onSurface, tween(220), label = "testo")
+    val bg by animateColorAsState(if (selected) scheme.primaryContainer else scheme.primaryContainer.copy(alpha = 0f), tween(220), label = "sfondo")
     Row(
         Modifier.fillMaxWidth().height(46.dp).clip(MaterialTheme.shapes.small)
-            .background(if (selected) scheme.primaryContainer else Color.Transparent)
+            .background(bg)
             .combinedClickable(onLongClick = onLong, onLongClickLabel = onLong?.let { "Azioni" }, onClick = onClick)
             .padding(start = 12.dp + 18.dp * indent.coerceAtMost(4), end = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -495,7 +537,7 @@ private fun SortButton(byName: Boolean, onChange: (Boolean) -> Unit) {
     Box {
         ToolButton(StiloIcons.Sort, "Ordina") { open = true }
         Menu(open, { open = false }) {
-            MenuItem("Ultima modifica", if (byName) StiloIcons.Clock else StiloIcons.Check) { open = false; onChange(false) }
+            MenuItem("Data di creazione", if (byName) StiloIcons.Clock else StiloIcons.Check) { open = false; onChange(false) }
             MenuItem("Titolo", if (byName) StiloIcons.Check else StiloIcons.Text) { open = false; onChange(true) }
         }
     }
@@ -532,30 +574,33 @@ private fun NotebookCard(
         if (preview) value = app.repo.loadThumb(n.id)?.asImageBitmap()
     }
     val open = { if (n.trashedAt != null) menu = true else onOpen() }
+    // Premuta, la copertina si abbassa appena, e torna su con un piccolo rimbalzo.
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val sink by animateFloatAsState(
+        if (pressed || menu) 0.95f else 1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow), label = "pressione",
+    )
     Column(modifier) {
-        Box {
+        Box(Modifier.graphicsLayer { scaleX = sink; scaleY = sink }) {
             NotebookCover(
                 n.cover, n.title, thumb, n.pages.firstOrNull(),
                 Modifier.fillMaxWidth().combinedClickable(
+                    interactionSource = press, indication = LocalIndication.current,
                     onClickLabel = "Apri ${n.title}", onLongClickLabel = "Azioni", onLongClick = { menu = true }, onClick = open,
                 ),
             )
-            if (n.favorite) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).clip(CircleShape).background(Color(0xE6FFFFFF)),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(StiloIcons.StarFilled, "Preferito", Modifier.size(17.dp), tint = Color(0xFFF2B200)) }
-            }
+            FavoriteBadge(n.favorite, Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
         Box(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             Column(Modifier.padding(top = 7.dp, start = 2.dp)) {
                 Text(
-                    n.title, Modifier.padding(end = 40.dp), style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    // Va a capo tra le parole, con le due righe bilanciate; oltre la seconda si accorcia.
+                    n.title, Modifier.padding(end = 40.dp), style = MaterialTheme.typography.titleSmall.copy(lineBreak = LineBreak.Heading),
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 val pages = if (n.pages.size == 1) "1 pagina" else "${n.pages.size} pagine"
                 Text(
-                    "${whenText(n.modified)}, $pages", Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodySmall,
+                    "${whenText(n.born)}, $pages", Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (folder != null) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -573,6 +618,24 @@ private fun NotebookCard(
         }
     }
 }
+
+/** La stella dei preferiti: entra con un piccolo rimbalzo. */
+@Composable
+private fun FavoriteBadge(visible: Boolean, modifier: Modifier) {
+    AnimatedVisibility(
+        visible, modifier,
+        enter = scaleIn(spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium)) + fadeIn(),
+        exit = scaleOut(tween(150)) + fadeOut(tween(150)),
+    ) {
+        Box(
+            Modifier.size(28.dp).clip(CircleShape).background(Color(0xE6FFFFFF)),
+            contentAlignment = Alignment.Center,
+        ) { Icon(StiloIcons.StarFilled, "Preferito", Modifier.size(17.dp), tint = Color(0xFFF2B200)) }
+    }
+}
+
+/** La data di creazione; per i quaderni salvati prima che ci fosse, l'ultima modifica. */
+private val NotebookMeta.born get() = created.takeIf { it > 0 } ?: modified
 
 private fun whenText(time: Long): String {
     val zone = ZoneId.systemDefault()

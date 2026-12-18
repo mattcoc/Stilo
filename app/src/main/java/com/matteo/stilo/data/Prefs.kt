@@ -81,6 +81,7 @@ data class Settings(
     val secondaryButton: PenButtonAction = PenButtonAction.UNDO,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val sortByName: Boolean = false,
+    val autoUpdates: Boolean = true,
     val lastTemplate: PaperTemplate = PaperTemplate.LINES,
     val lastTone: PaperTone = PaperTone.WHITE,
     val lastFormat: PageFormat = PageFormat.A4,

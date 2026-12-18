@@ -14,8 +14,12 @@ android {
         applicationId = "com.matteo.stilo"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+        // Da dove arrivano gli aggiornamenti: le release di questo repository GitHub.
+        // Chi pubblica un fork può indicare il proprio con -Pstilo.updateRepo=utente/repo, o "" per spegnerli.
+        val updateRepo = providers.gradleProperty("stilo.updateRepo").getOrElse("mattcoc/Stilo")
+        buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

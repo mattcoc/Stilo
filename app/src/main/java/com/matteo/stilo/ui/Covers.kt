@@ -1,5 +1,7 @@
 package com.matteo.stilo.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -72,10 +74,13 @@ fun NotebookCover(
         if (cover.pattern == CoverPattern.PREVIEW) {
             val paper = Color(firstPage?.tone?.paper ?: 0xFFFFFFFF.toInt())
             Box(Modifier.fillMaxSize().padding(start = w * 0.075f).background(paper)) {
-                if (thumb != null) {
-                    Image(thumb, null, Modifier.fillMaxSize(), alignment = Alignment.TopCenter, contentScale = ContentScale.Crop)
-                } else if (firstPage != null) {
-                    PaperPreview(firstPage.template, firstPage.tone, firstPage.width, firstPage.height)
+                // L'anteprima compare in dissolvenza sopra la carta, appena è pronta.
+                Crossfade(thumb, Modifier.fillMaxSize(), tween(220), label = "anteprima") { image ->
+                    if (image != null) {
+                        Image(image, null, Modifier.fillMaxSize(), alignment = Alignment.TopCenter, contentScale = ContentScale.Crop)
+                    } else if (firstPage != null) {
+                        PaperPreview(firstPage.template, firstPage.tone, firstPage.width, firstPage.height)
+                    }
                 }
             }
             Canvas(Modifier.fillMaxSize()) { spine(0.075f) }

@@ -304,6 +304,10 @@ fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onPr
             val line = if (working) "Un momento…" else result
             if (line != null) Text(line, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
             NextcloudSection(app)
+            if (app.updater.enabled) {
+                Section("Aggiornamenti")
+                UpdateSection(app)
+            }
         }
         Text(
             "Stilo ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 26.dp), style = MaterialTheme.typography.bodySmall,

@@ -5,6 +5,7 @@ import com.matteo.stilo.data.Nextcloud
 import com.matteo.stilo.data.NoteinImport
 import com.matteo.stilo.data.Repository
 import com.matteo.stilo.data.SettingsStore
+import com.matteo.stilo.data.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,6 +21,8 @@ class StiloApp : Application() {
         private set
     lateinit var notein: NoteinImport
         private set
+    lateinit var updater: Updater
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -29,5 +32,6 @@ class StiloApp : Application() {
         cloud.schedule()
         notein = NoteinImport(this, repo, scope)
         notein.repairOldFolders()
+        updater = Updater(this, scope, settings)
     }
 }

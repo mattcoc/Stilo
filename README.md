@@ -32,7 +32,7 @@ L'interfaccia è in italiano.
 
 ### Libreria
 - Cartelle e sottocartelle colorate, preferiti, recenti e cestino (30 giorni).
-- Copertine con anteprima della prima pagina, ricerca per titolo, ordinamento per data o titolo.
+- Copertine con anteprima della prima pagina, ricerca per titolo, ordinamento per data di creazione o per titolo.
 - Tema chiaro, scuro o di sistema.
 
 ### Backup
@@ -57,6 +57,8 @@ Tabelle, audio e citazioni non vengono importati: alla fine Stilo dice in quali 
 
 Serve Android 10 o successivo.
 
+**Aggiornamenti:** dalla versione 1.1 Stilo controlla da sola, una volta al giorno, se qui c'è una release nuova. Quando la trova compare un avviso in libreria: tocchi **Aggiorna** e Stilo scarica l'APK, verifica che sia firmato come quello installato e lo installa, senza toccare le note. Puoi anche cercare a mano, o spegnere il controllo, in **Impostazioni → Aggiornamenti**.
+
 ## Compilare dal codice
 
 Servono il JDK 21 e l'Android SDK con la piattaforma 37 (il modo più semplice è Android Studio).
@@ -67,6 +69,8 @@ cd Stilo
 ./gradlew :app:assembleDebug          # APK in app/build/outputs/apk/debug/
 ./gradlew :app:testDebugUnitTest      # test
 ```
+
+Se pubblichi un fork, fai puntare gli aggiornamenti alle tue release con `-Pstilo.updateRepo=utente/repo` (oppure `-Pstilo.updateRepo=` per spegnerli).
 
 Ogni push su `main` viene compilato e testato da GitHub Actions; l'APK di debug si scarica dalla pagina della build.
 
@@ -86,7 +90,7 @@ I quaderni stanno nella memoria privata dell'app, uno per cartella, con un file 
 
 ## Privacy
 
-Stilo non usa internet se non per il backup su Nextcloud, e solo verso il server che inserisci tu. Non ci sono statistiche, pubblicità o tracciamenti. La password di Nextcloud è cifrata con una chiave del sistema Android e non finisce nei backup di Google.
+Stilo usa internet solo per due cose: il backup su Nextcloud, verso il server che inserisci tu, e il controllo degli aggiornamenti, che legge le release di questo repository su GitHub e si può spegnere. Non ci sono statistiche, pubblicità o tracciamenti. La password di Nextcloud è cifrata con una chiave del sistema Android e non finisce nei backup di Google.
 
 ## Contribuire
 
@@ -102,4 +106,4 @@ Notein è un marchio dei rispettivi proprietari. Stilo non è affiliato a Notein
 
 ### In English
 
-Stilo is a free, open-source handwriting and PDF annotation app for Android tablets (Android 10+), built around the stylus: pressure-sensitive pens, a highlighter that snaps to PDF text, shape recognition, a magnifier writing window, nested folders, tabs, zip backups, automatic backups to your own Nextcloud server, and an importer that turns Notein backups into editable notebooks. The interface is in Italian. Licensed under GPL-3.0.
+Stilo is a free, open-source handwriting and PDF annotation app for Android tablets (Android 10+), built around the stylus: pressure-sensitive pens, a highlighter that snaps to PDF text, shape recognition, a magnifier writing window, nested folders, tabs, zip backups, automatic backups to your own Nextcloud server, in-app updates from GitHub releases, and an importer that turns Notein backups into editable notebooks. The interface is in Italian. Licensed under GPL-3.0.

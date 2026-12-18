@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Solo per i backup su Nextcloud, verso il server scelto dall'utente. -->
+    <!-- Per i backup su Nextcloud, verso il server scelto dall'utente, e per controllare gli aggiornamenti. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Per installare gli aggiornamenti di Stilo scaricati dalle release. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <application
         android:name=".StiloApp"
@@ -38,6 +41,10 @@
                 <data android:mimeType="application/pdf" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".data.UpdateReceiver"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

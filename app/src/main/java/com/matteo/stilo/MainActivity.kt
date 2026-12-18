@@ -86,6 +86,13 @@ class MainActivity : ComponentActivity() {
                     enableEdgeToEdge(style, style)
                 }
                 val library by app.repo.library.collectAsState()
+                val confirm by app.updater.confirm.collectAsState()
+                LaunchedEffect(confirm) {
+                    // La conferma di Android per installare l'aggiornamento scaricato.
+                    val intent = confirm ?: return@LaunchedEffect
+                    runCatching { startActivity(intent) }
+                    app.updater.confirmShown()
+                }
 
                 LaunchedEffect(pendingPdf, library.ready) {
                     val uri = pendingPdf ?: return@LaunchedEffect
@@ -137,6 +144,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        app.updater.onResume()
     }
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
