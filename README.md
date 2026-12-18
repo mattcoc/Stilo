@@ -1,0 +1,105 @@
+# Stilo
+
+**Appunti a mano per tablet Android, pensati per la penna.**
+
+Stilo è un'app per scrivere, disegnare e annotare PDF con la penna, organizzando i quaderni in cartelle. È nata per studiare su un tablet Xiaomi con la sua penna, ma funziona su qualsiasi tablet Android 10 o successivo. È open source, non ha pubblicità, non raccoglie dati e funziona senza account.
+
+[![Build](https://github.com/mattcoc/Stilo/actions/workflows/build.yml/badge.svg)](https://github.com/mattcoc/Stilo/actions/workflows/build.yml)
+[![Licenza: GPL v3](https://img.shields.io/badge/licenza-GPLv3-blue.svg)](LICENSE)
+![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84.svg)
+
+L'interfaccia è in italiano.
+
+## Cosa sa fare
+
+### Scrittura
+- Cinque strumenti: stilografica, penna a sfera, pennello, matita ed evidenziatore, con colori e spessori propri e sensibilità alla pressione regolabile.
+- **L'evidenziatore si aggancia alle righe di testo dei PDF**, per sottolineare in modo pulito.
+- Riconoscimento delle forme: fermati a fine tratto e linee, triangoli, quadrilateri ed ellissi diventano perfetti.
+- Gomma, lazo per selezionare, spostare, copiare e duplicare, annulla e ripeti.
+- Caselle di testo, immagini e puntatore laser.
+- **Lente**: una finestra ingrandita in basso per scrivere in piccolo con calligrafia grande.
+- Pulsanti della penna configurabili (gomma o lazo finché premuto, alterna penna e gomma, annulla), blocco del palmo e scrittura anche con il dito.
+
+### Quaderni e PDF
+- Carta bianca, a righe, a quadretti da 5 o 4 mm, puntinata, Cornell, pentagramma e settimanale, in bianco, avorio o notte.
+- Formato A4 verticale, A4 orizzontale o 16:10.
+- Importazione di PDF da annotare, con **i link del PDF funzionanti** e **ricerca nel testo** del PDF e delle caselle di testo.
+- Pannello delle pagine con miniature, segnalibri, riordino, duplicazione e cambio della carta.
+- Più quaderni aperti insieme, in schede.
+- Doppio tocco per adattare la pagina allo schermo.
+- Esportazione e condivisione come PDF o della singola pagina.
+
+### Libreria
+- Cartelle e sottocartelle colorate, preferiti, recenti e cestino (30 giorni).
+- Copertine con anteprima della prima pagina, ricerca per titolo, ordinamento per data o titolo.
+- Tema chiaro, scuro o di sistema.
+
+### Backup
+- Backup completo in un file `.zip`, da salvare dove vuoi (Drive, chiavetta, computer) e da ripristinare in qualsiasi momento.
+- **Backup automatico sul tuo server Nextcloud**: ti colleghi dal browser con il login di Nextcloud (oppure con una password per app), e Stilo salva un backup al giorno, solo in Wi-Fi, tenendo gli ultimi 10. Ognuno usa il proprio server: nell'app non c'è nessun server preimpostato.
+
+### Importazione da Notein
+Stilo legge i backup di Notein e li trasforma in quaderni **con la scrittura ancora modificabile**:
+- tratti con la pressione della penna, evidenziatore, forme, caselle di testo e immagini;
+- PDF con le annotazioni;
+- carta, colori, preferiti e cestino;
+- l'albero delle cartelle, riusando le cartelle con lo stesso nome già presenti in Stilo.
+
+Tabelle, audio e citazioni non vengono importati: alla fine Stilo dice in quali note c'erano. Reimportare lo stesso backup non crea doppioni.
+
+**Come si fa:** in Notein fai un backup su Google Drive. Poi in Stilo tocca **Nuovo → Importa da Notein** e scegli tutti i file della cartella `Notein/backup_id_…` su Drive, compreso `folder.tree`. In alternativa scarica la cartella come zip e scegli quello.
+
+## Installazione
+
+1. Scarica l'APK dall'ultima [release](https://github.com/mattcoc/Stilo/releases/latest).
+2. Aprilo sul tablet e consenti l'installazione da questa fonte quando Android lo chiede.
+
+Serve Android 10 o successivo.
+
+## Compilare dal codice
+
+Servono il JDK 21 e l'Android SDK con la piattaforma 37 (il modo più semplice è Android Studio).
+
+```bash
+git clone https://github.com/mattcoc/Stilo.git
+cd Stilo
+./gradlew :app:assembleDebug          # APK in app/build/outputs/apk/debug/
+./gradlew :app:testDebugUnitTest      # test
+```
+
+Ogni push su `main` viene compilato e testato da GitHub Actions; l'APK di debug si scarica dalla pagina della build.
+
+## Com'è fatto
+
+Kotlin e Jetpack Compose per l'interfaccia, [AndroidX Ink](https://developer.android.com/jetpack/androidx/releases/ink) per il disegno dei tratti a bassa latenza, `PdfRenderer` per i PDF, OkHttp e WorkManager per Nextcloud.
+
+```
+app/src/main/java/com/matteo/stilo/
+├── data/     modello dei quaderni, salvataggio, backup, Nextcloud, importazione da Notein
+├── ink/      motore dell'inchiostro, disegno delle pagine, riconoscimento delle forme
+├── editor/   superficie di scrittura, documento, lente, testo dei PDF
+└── ui/       schermate in Compose: libreria, editor, strumenti, finestre
+```
+
+I quaderni stanno nella memoria privata dell'app, uno per cartella, con un file per pagina; i PDF e le immagini sono salvati accanto, come allegati.
+
+## Privacy
+
+Stilo non usa internet se non per il backup su Nextcloud, e solo verso il server che inserisci tu. Non ci sono statistiche, pubblicità o tracciamenti. La password di Nextcloud è cifrata con una chiave del sistema Android e non finisce nei backup di Google.
+
+## Contribuire
+
+Segnalazioni e proposte sono benvenute nelle [issue](https://github.com/mattcoc/Stilo/issues). Per una modifica al codice apri una pull request: la build automatica controlla che compili e che i test passino.
+
+## Licenza
+
+Stilo è software libero, distribuito con licenza [GNU GPL v3](LICENSE): puoi usarlo, studiarlo, modificarlo e ridistribuirlo, a patto che anche le versioni modificate restino libere con la stessa licenza.
+
+Notein è un marchio dei rispettivi proprietari. Stilo non è affiliato a Notein: l'importazione legge il formato dei backup senza usare codice o servizi di Notein.
+
+---
+
+### In English
+
+Stilo is a free, open-source handwriting and PDF annotation app for Android tablets (Android 10+), built around the stylus: pressure-sensitive pens, a highlighter that snaps to PDF text, shape recognition, a magnifier writing window, nested folders, tabs, zip backups, automatic backups to your own Nextcloud server, and an importer that turns Notein backups into editable notebooks. The interface is in Italian. Licensed under GPL-3.0.

@@ -1,0 +1,33 @@
+package com.matteo.stilo
+
+import android.app.Application
+import com.matteo.stilo.data.Nextcloud
+import com.matteo.stilo.data.NoteinImport
+import com.matteo.stilo.data.Repository
+import com.matteo.stilo.data.SettingsStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+class StiloApp : Application() {
+    /** Vive quanto il processo: i salvataggi finiscono anche se si chiude subito l'editor. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    lateinit var repo: Repository
+        private set
+    lateinit var settings: SettingsStore
+        private set
+    lateinit var cloud: Nextcloud
+        private set
+    lateinit var notein: NoteinImport
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        settings = SettingsStore(this)
+        repo = Repository(this, scope)
+        cloud = Nextcloud(this, repo, scope)
+        cloud.schedule()
+        notein = NoteinImport(this, repo, scope)
+        notein.repairOldFolders()
+    }
+}
