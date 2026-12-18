@@ -334,6 +334,7 @@
     <string name="text">Текст</string>
     <string name="text_color">Цвет текста</string>
     <string name="text_hint">Введите текст</string>
+    <string name="theme">Тема</string>
     <string name="theme_dark">Тёмная</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_system">Системная</string>

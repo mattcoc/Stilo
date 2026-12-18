@@ -334,6 +334,7 @@
     <string name="text">Testo</string>
     <string name="text_color">Colore del testo</string>
     <string name="text_hint">Scrivi qui</string>
+    <string name="theme">Tema</string>
     <string name="theme_dark">Scuro</string>
     <string name="theme_light">Chiaro</string>
     <string name="theme_system">Sistema</string>

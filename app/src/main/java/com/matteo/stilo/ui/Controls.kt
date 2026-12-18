@@ -3,6 +3,7 @@ package com.matteo.stilo.ui
 import android.graphics.RectF
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,12 +17,14 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,12 +36,15 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +65,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -165,12 +173,15 @@ fun Menu(open: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.
 }
 
 @Composable
-fun MenuItem(label: String, icon: ImageVector, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+fun MenuItem(label: String, icon: ImageVector? = null, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     DropdownMenuItem(
         text = { Text(label, color = color, style = MaterialTheme.typography.bodyMedium) },
-        leadingIcon = { Icon(icon, null, Modifier.size(20.dp), tint = color) },
-        enabled = enabled, onClick = onClick, modifier = Modifier.width(250.dp).alpha(if (enabled) 1f else 0.4f),
+        leadingIcon = {
+            if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = color)
+            else Spacer(Modifier.size(20.dp))
+        },
+        enabled = enabled, onClick = onClick, modifier = Modifier.widthIn(min = 240.dp, max = 320.dp).alpha(if (enabled) 1f else 0.4f),
     )
 }
 
@@ -232,10 +243,17 @@ fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<F
 }
 
 @Composable
-fun SwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
+fun SwitchRow(
+    label: String,
+    checked: Boolean,
+    hint: String? = null,
+    shape: Shape = MaterialTheme.shapes.small,
+    contentPadding: PaddingValues = PaddingValues(vertical = 8.dp),
+    onChange: (Boolean) -> Unit,
+) {
     Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).toggleable(checked, role = Role.Switch, onValueChange = onChange)
-            .padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape).toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 14.dp)) {
@@ -253,14 +271,15 @@ fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, modifier:
         for (o in options) {
             val on = o == selected
             Box(
-                Modifier.weight(1f).height(36.dp).clip(MaterialTheme.shapes.extraSmall)
+                Modifier.weight(1f).height(40.dp).clip(MaterialTheme.shapes.extraSmall)
                     .background(if (on) scheme.primary else Color.Transparent)
-                    .selectable(on, role = Role.RadioButton) { onSelect(o) },
+                    .selectable(on, role = Role.RadioButton) { onSelect(o) }
+                    .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    label(o), style = MaterialTheme.typography.labelMedium, maxLines = 1, textAlign = TextAlign.Center,
-                    color = if (on) scheme.onPrimary else scheme.onSurfaceVariant,
+                    label(o), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center, color = if (on) scheme.onPrimary else scheme.onSurfaceVariant,
                 )
             }
         }
@@ -451,6 +470,105 @@ fun quietClick(onClick: () -> Unit) = Modifier.clickable(remember { MutableInter
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+fun SettingsSectionHeader(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier.padding(start = 4.dp, bottom = 8.dp),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = LocalExtras.current.dark
+    Surface(
+        modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = if (dark) scheme.surfaceContainer else scheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = if (dark) 0.45f else 0.6f)),
+    ) {
+        Column(content = content)
+    }
+}
+
+@Composable
+fun SettingsDivider() {
+    HorizontalDivider(
+        Modifier.padding(horizontal = 16.dp),
+        thickness = 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+    )
+}
+
+@Composable
+fun SettingsSwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
+    SwitchRow(
+        label = label,
+        checked = checked,
+        hint = hint,
+        shape = RectangleShape,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        onChange = onChange,
+    )
+}
+
+@Composable
+fun SettingsActionRow(
+    label: String,
+    hint: String? = null,
+    trailingIcon: ImageVector? = StiloIcons.Chevron,
+    tint: Color? = null,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 54.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = tint ?: scheme.onSurface)
+            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        }
+        if (trailingIcon != null) {
+            Icon(trailingIcon, null, Modifier.size(18.dp), tint = tint ?: scheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun SettingsStatusBanner(
+    text: String,
+    modifier: Modifier = Modifier,
+    isError: Boolean = false,
+    busy: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val accent = if (isError) scheme.error else scheme.primary
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .background(accent.copy(alpha = if (LocalExtras.current.dark) 0.14f else 0.09f))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(16.dp), color = accent, strokeWidth = 2.dp)
+        } else if (!isError) {
+            Icon(StiloIcons.Check, null, Modifier.size(16.dp), tint = accent)
+        }
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = accent)
+    }
 }
 
 @Composable

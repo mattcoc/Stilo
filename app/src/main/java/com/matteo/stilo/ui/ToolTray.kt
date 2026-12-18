@@ -305,18 +305,23 @@ private fun LassoOptions(host: EditorHost) {
 
 /** "Premi forte per cancellare" e quanto bisogna premere. */
 @Composable
-fun PressureEraseRows(store: SettingsStore) {
+fun PressureEraseRows(store: SettingsStore, inCard: Boolean = false) {
     val s = store.value
-    SwitchRow(str(R.string.press_erase), s.pressureErase, str(R.string.press_erase_hint)) { on ->
-        store.update { it.copy(pressureErase = on) }
+    val toggle: (Boolean) -> Unit = { on -> store.update { it.copy(pressureErase = on) } }
+    if (inCard) {
+        SettingsSwitchRow(str(R.string.press_erase), s.pressureErase, str(R.string.press_erase_hint), toggle)
+    } else {
+        SwitchRow(str(R.string.press_erase), s.pressureErase, str(R.string.press_erase_hint), onChange = toggle)
     }
     if (s.pressureErase) {
-        LabeledSlider(str(R.string.press_erase_level), s.pressureEraseLevel.toFloat(), 50f..95f, "${s.pressureEraseLevel}%") { v ->
-            store.update { it.copy(pressureEraseLevel = v.toInt()) }
+        Column(if (inCard) Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp) else Modifier) {
+            LabeledSlider(str(R.string.press_erase_level), s.pressureEraseLevel.toFloat(), 50f..95f, "${s.pressureEraseLevel}%") { v ->
+                store.update { it.copy(pressureEraseLevel = v.toInt()) }
+            }
+            Text(
+                str(R.string.press_erase_level_hint),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        Text(
-            str(R.string.press_erase_level_hint),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }

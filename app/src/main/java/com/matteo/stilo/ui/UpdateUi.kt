@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -73,32 +71,34 @@ fun UpdateSection(app: StiloApp) {
     val state by updater.state.collectAsState()
     val settings = app.settings.value
     val context = LocalContext.current
-    SwitchRow(str(R.string.check_updates), settings.autoUpdates, str(R.string.check_updates_hint)) { on ->
-        app.settings.update { it.copy(autoUpdates = on) }
-    }
-    Column(Modifier.padding(top = 6.dp)) {
-        when (state) {
-            State.Idle, State.UpToDate, State.Checking, is State.Failed ->
-                if (state is State.Failed && (state as State.Failed).release != null) UpdateContent(state, updater, context, banner = false)
-                else {
-                    val line = when (val s = state) {
-                        State.Checking -> str(R.string.checking)
-                        State.UpToDate -> str(R.string.up_to_date)
-                        is State.Failed -> s.message
-                        else -> null
-                    }
-                    if (line != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (state == State.Checking) CircularProgressIndicator(Modifier.padding(end = 10.dp).size(16.dp), strokeWidth = 2.dp)
-                            Text(
-                                line, style = MaterialTheme.typography.bodyMedium,
-                                color = if (state is State.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                            )
+    SettingsCard {
+        SettingsSwitchRow(str(R.string.check_updates), settings.autoUpdates, str(R.string.check_updates_hint)) { on ->
+            app.settings.update { it.copy(autoUpdates = on) }
+        }
+        SettingsDivider()
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            when (state) {
+                State.Idle, State.UpToDate, State.Checking, is State.Failed ->
+                    if (state is State.Failed && (state as State.Failed).release != null) {
+                        Column { UpdateContent(state, updater, context, banner = false) }
+                    } else {
+                        Text(
+                            "Stilo ${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        when (val s = state) {
+                            State.Checking -> SettingsStatusBanner(str(R.string.checking), busy = true)
+                            State.UpToDate -> SettingsStatusBanner(str(R.string.up_to_date))
+                            is State.Failed -> SettingsStatusBanner(s.message, isError = true)
+                            else -> {}
+                        }
+                        Button(updater::check, enabled = state != State.Checking) {
+                            Text(str(R.string.look_for_updates))
                         }
                     }
-                    TextButton(updater::check, enabled = state != State.Checking) { Text(str(R.string.look_for_updates)) }
-                }
-            else -> UpdateContent(state, updater, context, banner = false)
+                else -> Column { UpdateContent(state, updater, context, banner = false) }
+            }
         }
     }
 }
