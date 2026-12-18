@@ -314,9 +314,6 @@ class Repository(private val context: Context, private val scope: CoroutineScope
 
     // ---- Backup ----
 
-    /** Chiamato (su un thread di lavoro) dopo un ripristino. */
-    var onRestored: () -> Unit = {}
-
     suspend fun backup(target: Uri) = withContext(io) {
         writeBackup(context.contentResolver.openOutputStream(target, "wt") ?: throw IOException("Impossibile scrivere il file"))
     }
@@ -379,12 +376,7 @@ class Repository(private val context: Context, private val scope: CoroutineScope
             }.getOrDefault(emptyList())
             val merged = _library.value.folders + extra.filter { f -> _library.value.folders.none { it.id == f.id } }
             write(foldersFile, json.encodeToString(folderList, merged).toByteArray())
-            // La calligrafia del backup si prende solo se qui non se n'è ancora insegnata una.
-            val hand = File(tmp, HandwritingStore.FILE_NAME)
-            val mineHand = File(root, HandwritingStore.FILE_NAME)
-            if (hand.isFile && !mineHand.exists()) hand.copyTo(mineHand)
             reload()
-            onRestored()
             count
         } finally {
             tmp.deleteRecursively()

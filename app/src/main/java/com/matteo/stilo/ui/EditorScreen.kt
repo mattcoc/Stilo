@@ -115,7 +115,6 @@ fun EditorScreen(
     onCloseTab: (String) -> Unit,
     onHost: (new: EditorHost?, old: EditorHost?) -> Unit,
     onSettings: () -> Unit,
-    onTeach: () -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -147,7 +146,6 @@ fun EditorScreen(
     var busy by remember { mutableStateOf<String?>(null) }
     var paperFor by remember { mutableStateOf<PageState?>(null) }
     var renaming by remember { mutableStateOf(false) }
-    var handwriting by remember { mutableStateOf(false) }
 
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -288,7 +286,6 @@ fun EditorScreen(
                         onInsertPdf = { pickPdf.launch(arrayOf("application/pdf")) },
                         onFocus = { panel = false; focus = true },
                         onSettings = onSettings,
-                        onHandwrite = { host.finishText(); handwriting = true },
                         onSharePdf = { work(str(R.string.making_pdf), str(R.string.pdf_make_failed)) { Exporter.sharePdf(context, doc) } },
                         onSavePdf = { savePdf.launch("${Exporter.fileName(doc.title)}.pdf") },
                         onShareImage = {
@@ -377,9 +374,6 @@ fun EditorScreen(
             paperFor = null
         }
     }
-    if (handwriting) {
-        HandWriteDialog(app, host, onTeach = { handwriting = false; onTeach() }, onDismiss = { handwriting = false })
-    }
     busy?.let { BusyOverlay(it) }
 }
 
@@ -397,7 +391,6 @@ private fun TopBar(
     onInsertPdf: () -> Unit,
     onFocus: () -> Unit,
     onSettings: () -> Unit,
-    onHandwrite: () -> Unit,
     onSharePdf: () -> Unit,
     onSavePdf: () -> Unit,
     onShareImage: () -> Unit,
@@ -441,7 +434,6 @@ private fun TopBar(
             Menu(more, { more = false }) {
                 MenuItem(str(R.string.change_paper), StiloIcons.Paper, enabled = page?.meta?.pdfAsset == null) { more = false; onPaper() }
                 MenuItem(str(R.string.insert_pdf_pages), StiloIcons.PdfFile) { more = false; onInsertPdf() }
-                MenuItem(str(R.string.hand_write_menu), StiloIcons.Handwriting) { more = false; onHandwrite() }
                 MenuItem(str(R.string.fullscreen), StiloIcons.Expand) { more = false; onFocus() }
                 MenuItem(str(R.string.settings), StiloIcons.Gear) { more = false; onSettings() }
             }

@@ -233,9 +233,7 @@ private fun EraserOptions(store: SettingsStore) {
     val s = store.value
     Text(str(R.string.eraser), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium)
     Segmented(EraserMode.entries, s.eraserMode, { it.label }, Modifier.fillMaxWidth()) { m -> store.update { it.copy(eraserMode = m) } }
-    SwitchRow(str(R.string.eraser_pressure), s.eraserPressure, str(R.string.eraser_pressure_hint)) { on ->
-        store.update { it.copy(eraserPressure = on) }
-    }
+    PressureEraseRows(store)
     SwitchRow(str(R.string.highlighter_only), s.eraserHighlighterOnly, str(R.string.highlighter_only_hint)) { on ->
         store.update { it.copy(eraserHighlighterOnly = on) }
     }
@@ -303,4 +301,22 @@ private fun LassoOptions(host: EditorHost) {
     val can = InkClipboard.items.isNotEmpty()
     ToolButton(StiloIcons.Paste, str(R.string.paste), enabled = can) { host.paste() }
     Hint(str(R.string.lasso_hint))
+}
+
+/** "Premi forte per cancellare" e quanto bisogna premere. */
+@Composable
+fun PressureEraseRows(store: SettingsStore) {
+    val s = store.value
+    SwitchRow(str(R.string.press_erase), s.pressureErase, str(R.string.press_erase_hint)) { on ->
+        store.update { it.copy(pressureErase = on) }
+    }
+    if (s.pressureErase) {
+        LabeledSlider(str(R.string.press_erase_level), s.pressureEraseLevel.toFloat(), 50f..95f, "${s.pressureEraseLevel}%") { v ->
+            store.update { it.copy(pressureEraseLevel = v.toInt()) }
+        }
+        Text(
+            str(R.string.press_erase_level_hint),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

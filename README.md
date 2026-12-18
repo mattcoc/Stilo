@@ -16,8 +16,7 @@ L'interfaccia è in italiano, inglese e russo: segue la lingua del tablet, oppur
 - Cinque strumenti: stilografica, penna a sfera, pennello, matita ed evidenziatore, con colori e spessori propri e sensibilità alla pressione regolabile.
 - **L'evidenziatore si aggancia alle righe di testo dei PDF**, per sottolineare in modo pulito.
 - Riconoscimento delle forme: fermati a fine tratto e linee, triangoli, quadrilateri ed ellissi diventano perfetti.
-- Gomma a tratto intero o precisa, **sensibile alla pressione**: premendo di più cancella un'area più larga. Lazo per selezionare, spostare, copiare e duplicare, annulla e ripeti.
-- **La tua calligrafia**: scrivi una volta ogni lettera e Stilo impara la tua mano. Poi scrivi un testo con la tastiera e lo inserisce scritto come lo scriveresti tu, con piccole variazioni naturali (nessuna lettera è uguale all'altra) e appoggiato sulle righe del foglio. Tutto resta sul tablet.
+- Gomma a tratto intero o precisa. **Premi forte per cancellare**: mentre scrivi, schiaccia la punta e la penna diventa gomma finché non la alzi (la forza necessaria si regola). Lazo per selezionare, spostare, copiare e duplicare, annulla e ripeti.
 - Caselle di testo, immagini e puntatore laser.
 - **Lente**: una finestra ingrandita in basso per scrivere in piccolo con calligrafia grande.
 - Pulsanti della penna configurabili (gomma o lazo finché premuto, alterna penna e gomma, annulla), blocco del palmo e scrittura anche con il dito.

@@ -9,12 +9,21 @@ import kotlin.math.sqrt
 // Solo funzioni pure: touches/split usano InkStroke e non sono testabili senza Android.
 class GeometryTest {
     @Test
-    fun gommaAPressioneCresceConLaPressione() {
-        assertEquals("pressione normale: misura scelta", 1f, Geometry.eraserPressureFactor(0.3f), 0.02f)
-        assertTrue(Geometry.eraserPressureFactor(0.05f) < 0.7f)
-        assertTrue(Geometry.eraserPressureFactor(1f) > 2f)
-        assertEquals("fuori scala si limita", Geometry.eraserPressureFactor(1f), Geometry.eraserPressureFactor(3f), 1e-6f)
-        assertEquals(Geometry.eraserPressureFactor(0f), Geometry.eraserPressureFactor(-1f), 1e-6f)
+    fun pressioneForteDiventaGomma() {
+        val t = HardPress(0.8f)
+        assertFalse(t.feed(0.3f))
+        assertFalse(t.feed(0.85f))
+        assertFalse(t.feed(0.9f))
+        assertTrue("tre campioni di fila oltre la soglia", t.feed(0.95f))
+    }
+
+    @Test
+    fun unPiccoIsolatoNonBasta() {
+        val t = HardPress(0.8f)
+        repeat(5) { assertFalse(t.feed(if (it % 2 == 0) 0.9f else 0.4f)) }
+        assertTrue(HardPress.isAnalog(0.4f))
+        assertFalse("penna senza sensore", HardPress.isAnalog(1f))
+        assertFalse(HardPress.isAnalog(0f))
     }
 
     @Test

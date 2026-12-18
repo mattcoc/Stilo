@@ -122,7 +122,6 @@
     <string name="format_a4_land">A4 landscape</string>
     <string name="format_screen">Screen 16:10</string>
     <string name="fullscreen">Full screen</string>
-    <string name="hand_hint">The pen scrolls the page without writing.</string>
     <string name="highlighter_only">Highlighter only</string>
     <string name="highlighter_only_hint">Leaves the writing untouched</string>
     <string name="hold_to_shape">Hold to straighten</string>
@@ -449,32 +448,9 @@
     </plurals>
     <string name="new_line">New line</string>
     <string name="waiting">Waiting</string>
-    <string name="eraser_pressure">Size follows pressure</string>
-    <string name="eraser_pressure_hint">Press harder to erase a wider area</string>
-    <string name="hand_title">Your handwriting</string>
-    <string name="hand_train_hint">Write each character in its box, on the line, the way you usually write. Every round adds variants: the more examples Stilo has, the more natural the writing looks.</string>
-    <string name="hand_group">Group %1$d of %2$d</string>
-    <string name="hand_learned">Stilo knows %1$d of %2$d characters</string>
-    <string name="hand_preview">This is how Stilo writes with your hand</string>
-    <string name="hand_sample">Hello! This is my handwriting, written by Stilo.</string>
-    <string name="hand_previous">Back</string>
-    <string name="hand_skip">Skip</string>
-    <string name="hand_next">Next</string>
-    <string name="hand_done">Done</string>
-    <string name="hand_write_menu">Write in my handwriting</string>
-    <string name="hand_write_title">Write in your handwriting</string>
-    <string name="hand_improve">Improve handwriting</string>
-    <string name="hand_teach">Teach your handwriting</string>
-    <string name="hand_rewrite">Rewrite</string>
-    <string name="hand_insert">Insert</string>
-    <string name="hand_none">Stilo doesn\'t know your handwriting yet. Teach it by writing each letter once: it takes a couple of minutes, then you can type text and see it written by your hand.</string>
-    <string name="hand_none_short">Write the alphabet once and Stilo can turn typed text into your handwriting.</string>
-    <string name="hand_text">Text</string>
-    <string name="hand_preview_hint">Type something to see it in your handwriting</string>
-    <string name="hand_missing">Characters not learned yet: %1$s</string>
-    <string name="hand_forget">Forget handwriting</string>
-    <string name="hand_forget_body">All the letters you taught Stilo will be deleted. Text already written in your notes stays.</string>
-    <string name="hand_small">Small</string>
-    <string name="hand_medium">Medium</string>
-    <string name="hand_large">Large</string>
+    <string name="press_erase">Press hard to erase</string>
+    <string name="press_erase_hint">While writing, press the tip hard: it becomes an eraser until you lift the pen</string>
+    <string name="press_erase_level">Pressure needed</string>
+    <string name="press_erase_level_hint">If it starts erasing while you write normally, raise it. \"Test the pen\" shows how hard you press.</string>
+    <string name="hand_hint">The pen scrolls the page without writing.</string>
 </resources>

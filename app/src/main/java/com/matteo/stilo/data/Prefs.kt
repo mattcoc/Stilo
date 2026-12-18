@@ -86,7 +86,9 @@ data class Settings(
     val eraserSize: Int = 1,
     val eraserHighlighterOnly: Boolean = false,
     val eraserReturns: Boolean = false,
-    val eraserPressure: Boolean = true,
+    val pressureErase: Boolean = true,
+    /** Pressione (in %) oltre la quale la penna cancella. */
+    val pressureEraseLevel: Int = 85,
     val shape: ShapeKind = ShapeKind.LINE,
     val textSize: Float = 16f,
     val textColor: Int = rgb(0x171B2B),

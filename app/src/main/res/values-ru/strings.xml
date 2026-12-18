@@ -121,7 +121,6 @@
     <string name="format_a4_land">A4 альбомная</string>
     <string name="format_screen">Экран 16:10</string>
     <string name="fullscreen">Полный экран</string>
-    <string name="hand_hint">Перо прокручивает страницу, не рисуя.</string>
     <string name="highlighter_only">Только маркер</string>
     <string name="highlighter_only_hint">Не трогает написанное</string>
     <string name="hold_to_shape">Выпрямлять удержанием</string>
@@ -486,32 +485,9 @@
     </plurals>
     <string name="new_line">Новая строка</string>
     <string name="waiting">Ожидание</string>
-    <string name="eraser_pressure">Размер по нажиму</string>
-    <string name="eraser_pressure_hint">Нажмите сильнее, чтобы стереть больше</string>
-    <string name="hand_title">Ваш почерк</string>
-    <string name="hand_train_hint">Напишите каждый символ в своей клетке, на линии, как обычно пишете. Каждый круг добавляет варианты: чем больше примеров, тем естественнее почерк.</string>
-    <string name="hand_group">Группа %1$d из %2$d</string>
-    <string name="hand_learned">Stilo знает %1$d символов из %2$d</string>
-    <string name="hand_preview">Так Stilo пишет вашей рукой</string>
-    <string name="hand_sample">Hello! This is my handwriting, written by Stilo.</string>
-    <string name="hand_previous">Назад</string>
-    <string name="hand_skip">Пропустить</string>
-    <string name="hand_next">Далее</string>
-    <string name="hand_done">Готово</string>
-    <string name="hand_write_menu">Написать моим почерком</string>
-    <string name="hand_write_title">Написать вашим почерком</string>
-    <string name="hand_improve">Улучшить почерк</string>
-    <string name="hand_teach">Обучить почерку</string>
-    <string name="hand_rewrite">Переписать</string>
-    <string name="hand_insert">Вставить</string>
-    <string name="hand_none">Stilo ещё не знает ваш почерк. Напишите каждую букву один раз — это займёт пару минут, — и набранный текст появится написанным вашей рукой.</string>
-    <string name="hand_none_short">Напишите алфавит один раз, и Stilo сможет превращать набранный текст в ваш почерк.</string>
-    <string name="hand_text">Текст</string>
-    <string name="hand_preview_hint">Введите текст, чтобы увидеть его вашим почерком</string>
-    <string name="hand_missing">Ещё не изученные символы: %1$s</string>
-    <string name="hand_forget">Забыть почерк</string>
-    <string name="hand_forget_body">Все буквы, которым вы обучили Stilo, будут удалены. Уже написанное в заметках останется.</string>
-    <string name="hand_small">Мелкий</string>
-    <string name="hand_medium">Средний</string>
-    <string name="hand_large">Крупный</string>
+    <string name="press_erase">Сильный нажим стирает</string>
+    <string name="press_erase_hint">Сильно нажмите кончиком пера — он станет ластиком, пока вы не поднимете перо</string>
+    <string name="press_erase_level">Нужный нажим</string>
+    <string name="press_erase_level_hint">Если стирает при обычном письме, увеличьте. Силу нажима показывает «Проверить перо».</string>
+    <string name="hand_hint">Перо прокручивает страницу, не рисуя.</string>
 </resources>

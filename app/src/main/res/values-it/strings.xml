@@ -121,7 +121,6 @@
     <string name="format_a4_land">A4 orizzontale</string>
     <string name="format_screen">Schermo 16:10</string>
     <string name="fullscreen">Schermo intero</string>
-    <string name="hand_hint">La penna scorre la pagina senza scrivere.</string>
     <string name="highlighter_only">Solo evidenziatore</string>
     <string name="highlighter_only_hint">Lascia intatta la scrittura</string>
     <string name="hold_to_shape">Raddrizza tenendo fermo</string>
@@ -448,32 +447,9 @@
     </plurals>
     <string name="new_line">A capo</string>
     <string name="waiting">In attesa</string>
-    <string name="eraser_pressure">Misura secondo la pressione</string>
-    <string name="eraser_pressure_hint">Premi di più per cancellare un\'area più larga</string>
-    <string name="hand_title">La tua calligrafia</string>
-    <string name="hand_train_hint">Scrivi ogni carattere nella sua casella, sulla riga, come scrivi di solito. Ogni giro aggiunge varianti: più esempi ha Stilo, più la scrittura sembra naturale.</string>
-    <string name="hand_group">Gruppo %1$d di %2$d</string>
-    <string name="hand_learned">Stilo conosce %1$d caratteri su %2$d</string>
-    <string name="hand_preview">Così Stilo scrive con la tua mano</string>
-    <string name="hand_sample">Ciao! Questa è la mia calligrafia, scritta da Stilo.</string>
-    <string name="hand_previous">Indietro</string>
-    <string name="hand_skip">Salta</string>
-    <string name="hand_next">Avanti</string>
-    <string name="hand_done">Fine</string>
-    <string name="hand_write_menu">Scrivi con la mia calligrafia</string>
-    <string name="hand_write_title">Scrivi con la tua calligrafia</string>
-    <string name="hand_improve">Migliora la calligrafia</string>
-    <string name="hand_teach">Insegna la calligrafia</string>
-    <string name="hand_rewrite">Riscrivi</string>
-    <string name="hand_insert">Inserisci</string>
-    <string name="hand_none">Stilo non conosce ancora la tua calligrafia. Insegnagliela scrivendo una volta ogni lettera: bastano un paio di minuti, poi scrivi un testo con la tastiera e lo vedi scritto dalla tua mano.</string>
-    <string name="hand_none_short">Scrivi una volta l\'alfabeto e Stilo potrà trasformare il testo scritto con la tastiera nella tua calligrafia.</string>
-    <string name="hand_text">Testo</string>
-    <string name="hand_preview_hint">Scrivi qualcosa per vederlo con la tua calligrafia</string>
-    <string name="hand_missing">Caratteri non ancora imparati: %1$s</string>
-    <string name="hand_forget">Dimentica la calligrafia</string>
-    <string name="hand_forget_body">Tutte le lettere che hai insegnato a Stilo verranno cancellate. Ciò che è già scritto nelle note resta.</string>
-    <string name="hand_small">Piccola</string>
-    <string name="hand_medium">Media</string>
-    <string name="hand_large">Grande</string>
+    <string name="press_erase">Premi forte per cancellare</string>
+    <string name="press_erase_hint">Mentre scrivi, schiaccia la punta: diventa gomma finché non alzi la penna</string>
+    <string name="press_erase_level">Forza necessaria</string>
+    <string name="press_erase_level_hint">Se cancella mentre scrivi normalmente, alzala. Quanto premi lo vedi in \"Prova la penna\".</string>
+    <string name="hand_hint">La penna scorre la pagina senza scrivere.</string>
 </resources>

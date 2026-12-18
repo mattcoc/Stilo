@@ -237,7 +237,7 @@ private fun MoveRow(label: String, color: Color?, current: Boolean, depth: Int =
 }
 
 @Composable
-fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onProbe: () -> Unit, onTeach: () -> Unit) {
+fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onProbe: () -> Unit) {
     val store = app.settings
     val s = store.value
     val scope = rememberCoroutineScope()
@@ -283,6 +283,7 @@ fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onPr
             store.update { it.copy(holdToShape = on) }
         }
         SwitchRow(str(R.string.eraser_returns), s.eraserReturns) { on -> store.update { it.copy(eraserReturns = on) } }
+        PressureEraseRows(store)
 
         Section(str(R.string.pen_buttons))
         ChoiceRow(str(R.string.primary_button), s.primaryButton, PenButtonAction.entries, { it.label }) { a -> store.update { it.copy(primaryButton = a) } }
@@ -292,9 +293,6 @@ fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onPr
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         TextButton(onProbe) { Text(str(R.string.test_pen)) }
-
-        Section(str(R.string.hand_title))
-        HandSection(app, onTeach)
 
         Section(str(R.string.appearance))
         Segmented(ThemeMode.entries, s.theme, { it.label }, Modifier.fillMaxWidth()) { m -> store.update { it.copy(theme = m) } }

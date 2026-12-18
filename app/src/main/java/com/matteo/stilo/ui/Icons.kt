@@ -78,9 +78,6 @@ object StiloIcons {
     val Sort by lazy { icon("sort", "M4 7h16", "M4 12h10", "M4 17h5") }
     val Backup by lazy { icon("backup", "M4 5h16v4H4z", "M5.500 9v9.500A1.500 1.500 0 0 0 7 20h10a1.500 1.500 0 0 0 1.500-1.500V9", "M12 12v5", "M9.500 14.800L12 17.300l2.500-2.500") }
     val Pen by lazy { icon("pen", "M12 20.500l-4-8 2.500-8h3l2.500 8z", "M12 20.500V13", "M10.500 4.500V3h3v1.500") }
-    val Handwriting by lazy {
-        icon("handwriting", "M3 16c1.500-3 3.500-9 5.500-9s-.500 9 1.500 9 3-5 4.500-5-.500 4 1.500 4 2.500-1.500 4.500-2.500", "M3 20.500h18")
-    }
 
     private const val STAR = "M12 3.800l2.500 5.200 5.700.8-4.100 4 1 5.700L12 16.800l-5.100 2.700 1-5.700-4.100-4 5.700-.8z"
 }

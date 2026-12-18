@@ -43,7 +43,6 @@ import com.matteo.stilo.data.SettingsStore
 import com.matteo.stilo.data.TextItem
 import com.matteo.stilo.data.Tool
 import com.matteo.stilo.data.newItemId
-import com.matteo.stilo.ink.HandSynth
 import com.matteo.stilo.ink.InkEngine
 import com.matteo.stilo.ink.PageRenderer
 import com.matteo.stilo.ink.ShapeOutline
@@ -381,6 +380,9 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
     private var lastPenTime = 0L
     private var heldTool: Tool? = null
 
+    /** La penna ha mandato almeno una pressione intermedia: il sensore c'è davvero. */
+    private var analogPressure = false
+
     private fun isPen(type: Int) =
         type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER || type == MotionEvent.TOOL_TYPE_MOUSE
 
@@ -517,6 +519,10 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         private var anchorY = ev.getY(i)
         private val hold = Runnable(::snap)
 
+        /** Premendo forte la punta il tratto diventa gomma fino a quando la si alza. */
+        private val hardPress = store.value.takeIf { it.pressureErase && ev.getToolType(i) == MotionEvent.TOOL_TYPE_STYLUS }
+            ?.let { HardPress(it.pressureEraseLevel / 100f) }
+
         init {
             add(f.px(anchorX), f.py(anchorY))
             if (straight) {
@@ -566,6 +572,10 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         }
 
         override fun move(ev: MotionEvent, index: Int) {
+            if (hardPress != null && snapped == null && pressedHard(ev, index)) {
+                becomeEraser(ev, index)
+                return
+            }
             val shape = snapped
             if (shape != null) {
                 val x = f.px(ev.getX(index))
@@ -615,6 +625,24 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
             id?.let { targets.remove(it); wet.cancelStroke(it) }
             overlay.draft = null
         }
+
+        private fun pressedHard(ev: MotionEvent, index: Int): Boolean {
+            val trigger = hardPress ?: return false
+            var hard = false
+            samples(ev, index) { _, _, _, p ->
+                if (HardPress.isAnalog(p)) analogPressure = true
+                // Penne senza sensore riportano sempre 1: senza un valore intermedio non si decide niente.
+                if (analogPressure && trigger.feed(p)) hard = true
+            }
+            return hard
+        }
+
+        /** Il poco inchiostro lasciato mentre si premeva sparisce e da qui in poi si cancella. */
+        private fun becomeEraser(ev: MotionEvent, index: Int) {
+            cancel()
+            tick()
+            pen = Erasing(ev, index, page, f)
+        }
     }
 
     /** Il tratto in front-buffer sta sopra a tutto: la maschera lo tiene dentro [clip] (il foglio o la lente). */
@@ -647,39 +675,18 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         wet.removeFinishedStrokes(strokes.keys)
     }
 
-    /**
-     * Gomma. Con la penna e la pressione attiva il raggio segue quanto si preme: appena appoggiata
-     * cancella poco, premendo forte cancella un'area più larga.
-     */
     private inner class Erasing(
         ev: MotionEvent, i: Int, private val page: PageState, private val f: Frame = mainFrame(page),
     ) : PenAction {
         private val before = page.items
         private val settings = store.value
-        private val baseRadius = settings.eraserRadius * density
-        private val byPressure = settings.eraserPressure && ev.getToolType(i).let {
-            it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER
-        }
-
-        /** Alcune penne senza sensore riportano sempre 0 o 1: finché non arriva un valore intermedio si ignora. */
-        private var analog = false
-        private var radiusPx = baseRadius
+        private val radiusPx = settings.eraserRadius * density
         private var lx = f.px(ev.getX(i))
         private var ly = f.py(ev.getY(i))
 
         init {
-            press(ev.getPressure(i), first = true)
             erase(lx, ly)
             cursor(f.inPanel, ev.getX(i), ev.getY(i), radiusPx)
-        }
-
-        private fun press(p: Float, first: Boolean = false) {
-            if (!byPressure) return
-            if (p > 0.02f && p < 0.98f) analog = true
-            if (!analog) return
-            val target = baseRadius * Geometry.eraserPressureFactor(p)
-            // Leggero smorzamento: il bordo della gomma non deve tremare.
-            radiusPx = if (first) target else radiusPx + (target - radiusPx) * 0.35f
         }
 
         private fun erase(x: Float, y: Float) {
@@ -710,10 +717,7 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         }
 
         override fun move(ev: MotionEvent, index: Int) {
-            samples(ev, index) { x, y, _, p ->
-                press(p)
-                erase(f.px(x), f.py(y))
-            }
+            samples(ev, index) { x, y, _, _ -> erase(f.px(x), f.py(y)) }
             cursor(f.inPanel, ev.getX(index), ev.getY(index), radiusPx)
         }
 
@@ -1437,41 +1441,6 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         doc.append(page, listOf(item))
         store.update { it.copy(tool = Tool.LASSO) }
         select(page, listOf(item))
-    }
-
-    // ---- Calligrafia ----
-
-    /** Penna con cui scrivere il testo a mano: quella attiva, ma non l'evidenziatore. */
-    private fun handPen(): PenKind = store.value.pen.takeIf { it != PenKind.HIGHLIGHTER } ?: PenKind.FOUNTAIN
-
-    /** Dove scrivere con la calligrafia sulla pagina corrente, nella parte inquadrata; null se non è pronta. */
-    fun handLayout(cap: Float): HandSynth.Layout? {
-        val page = doc.pages.getOrNull(doc.currentPage)?.takeIf { it.loaded } ?: return null
-        if (view.scale == 0f || width == 0) return null
-        val template = page.meta.template.takeIf { page.meta.pdfAsset == null }
-        return HandSynth.place(
-            template, page.width, page.height,
-            max(0f, px(page, 0f)), max(0f, py(page, 0f)), min(page.width, px(page, width.toFloat())), cap,
-        )
-    }
-
-    /** Trasforma i tratti generati in inchiostro della penna attiva. */
-    fun handInk(points: List<FloatArray>): List<InkStroke> {
-        val kind = handPen()
-        val p = store.value.preset(kind)
-        val color = effectiveColor(kind, p.color)
-        return points.map { InkStroke(newItemId(), kind, color, p.width, p.sensitivity, p.smoothing, 0f, it) }
-    }
-
-    /** Aggiunge la scrittura generata alla pagina corrente e la seleziona, pronta da spostare. */
-    fun insertInk(items: List<InkStroke>) {
-        if (items.isEmpty()) return
-        val page = doc.pages.getOrNull(doc.currentPage)?.takeIf { it.loaded } ?: return
-        finishText()
-        clearSelection()
-        doc.append(page, items)
-        store.update { it.copy(tool = Tool.LASSO) }
-        select(page, items)
     }
 
     // ---- Testo ----

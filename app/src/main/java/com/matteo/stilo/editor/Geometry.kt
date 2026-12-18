@@ -8,12 +8,6 @@ import kotlin.math.max
 
 /** Calcoli geometrici per gomma e lazo. */
 object Geometry {
-    /**
-     * Quanto si allarga la gomma con la pressione [p] (0–1): una pressione da scrittura normale
-     * (circa 0,3) lascia la misura scelta, sfiorando si scende a metà, premendo forte si supera il doppio.
-     */
-    fun eraserPressureFactor(p: Float): Float = 0.5f + 1.7f * p.coerceIn(0f, 1f)
-
     fun distToSegment(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
         val dx = bx - ax
         val dy = by - ay
@@ -166,5 +160,22 @@ object Geometry {
             j = i
         }
         return inside
+    }
+}
+
+/**
+ * Riconosce la pressione forte che trasforma la penna in gomma: la pressione deve restare oltre
+ * [threshold] per [needed] campioni di fila, così un picco isolato mentre si scrive non basta.
+ */
+class HardPress(private val threshold: Float, private val needed: Int = 3) {
+    private var run = 0
+
+    fun feed(p: Float): Boolean {
+        run = if (p >= threshold) run + 1 else 0
+        return run >= needed
+    }
+
+    companion object {
+        fun isAnalog(p: Float) = p > 0.02f && p < 0.98f
     }
 }
