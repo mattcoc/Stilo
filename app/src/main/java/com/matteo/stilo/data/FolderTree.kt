@@ -12,7 +12,7 @@ class FolderTree(val folders: List<Folder>) {
     private val parent: Map<String, String?> = folders.associate { f ->
         f.id to f.parentId?.takeIf { p -> p in byId && !reaches(p, f.id) }
     }
-    private val collator = Collator.getInstance(Locale.ITALIAN)
+    private val collator = Collator.getInstance(Locale.getDefault())
     private val kids: Map<String?, List<Folder>> = folders.groupBy { parent[it.id] }
         .mapValues { (_, list) -> list.sortedWith { a, b -> collator.compare(a.name, b.name) } }
 

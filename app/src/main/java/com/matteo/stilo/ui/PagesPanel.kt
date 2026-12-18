@@ -40,6 +40,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.matteo.stilo.editor.NoteDocument
 import com.matteo.stilo.editor.PageState
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 /** Miniature delle pagine, con riordino, segnalibri ed eliminazione. */
 @Composable
@@ -60,17 +62,17 @@ fun PagesPanel(
     Surface(Modifier.width(216.dp).fillMaxHeight(), shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
         Column {
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (marked) "Segnalibri" else "Pagine", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(if (marked) str(R.string.bookmarks) else str(R.string.pages_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 ToolButton(
                     if (marked) StiloIcons.BookmarkFilled else StiloIcons.Bookmark,
-                    if (marked) "Mostra tutte le pagine" else "Mostra solo i segnalibri",
+                    if (marked) str(R.string.show_all_pages) else str(R.string.show_bookmarks),
                     tint = if (marked) LocalExtras.current.marker else null,
                 ) { marked = !marked }
-                ToolButton(StiloIcons.Plus, "Aggiungi pagina", onClick = onAdd)
+                ToolButton(StiloIcons.Plus, str(R.string.add_page), onClick = onAdd)
             }
             if (shown.isEmpty()) {
                 Text(
-                    "Nessun segnalibro. Tocca il segnalibro in alto mentre sei sulla pagina che vuoi ritrovare.",
+                    str(R.string.no_bookmarks),
                     Modifier.padding(18.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -102,14 +104,14 @@ private fun PageThumb(
                     .shadow(2.dp, MaterialTheme.shapes.extraSmall)
                     .clip(MaterialTheme.shapes.extraSmall).background(Color(page.meta.tone.paper))
                     .border(if (current) 2.5.dp else 1.dp, if (current) scheme.primary else scheme.outlineVariant, MaterialTheme.shapes.extraSmall)
-                    .combinedClickable(onLongClick = { menu = true }, onLongClickLabel = "Azioni della pagina", onClick = onGo)
-                    .semantics { contentDescription = "Pagina ${index + 1}" },
+                    .combinedClickable(onLongClick = { menu = true }, onLongClickLabel = str(R.string.page_actions), onClick = onGo)
+                    .semantics { contentDescription = str(R.string.page_n, index + 1) },
             ) {
                 page.preview?.let { Image(it.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds) }
             }
             if (page.meta.bookmarked) {
                 Icon(
-                    StiloIcons.BookmarkFilled, "Con segnalibro", Modifier.align(Alignment.TopEnd).padding(end = 8.dp).size(22.dp),
+                    StiloIcons.BookmarkFilled, str(R.string.bookmarked), Modifier.align(Alignment.TopEnd).padding(end = 8.dp).size(22.dp),
                     tint = LocalExtras.current.marker,
                 )
             }
@@ -120,17 +122,17 @@ private fun PageThumb(
                 color = if (current) scheme.primary else scheme.onSurfaceVariant,
             )
             Box {
-                ToolButton(StiloIcons.More, "Azioni della pagina ${index + 1}", tint = scheme.onSurfaceVariant) { menu = true }
+                ToolButton(StiloIcons.More, str(R.string.page_actions_n, index + 1), tint = scheme.onSurfaceVariant) { menu = true }
                 Menu(menu, { menu = false }) {
-                    MenuItem("Duplica", StiloIcons.Duplicate) { menu = false; doc.duplicatePage(index) }
-                    MenuItem("Sposta su", StiloIcons.ArrowUp, enabled = index > 0) { menu = false; doc.movePage(index, index - 1) }
-                    MenuItem("Sposta giù", StiloIcons.ArrowDown, enabled = index < doc.pages.size - 1) { menu = false; doc.movePage(index, index + 1) }
-                    MenuItem(if (page.meta.bookmarked) "Togli segnalibro" else "Metti segnalibro", StiloIcons.Bookmark) {
+                    MenuItem(str(R.string.duplicate), StiloIcons.Duplicate) { menu = false; doc.duplicatePage(index) }
+                    MenuItem(str(R.string.move_up), StiloIcons.ArrowUp, enabled = index > 0) { menu = false; doc.movePage(index, index - 1) }
+                    MenuItem(str(R.string.move_down), StiloIcons.ArrowDown, enabled = index < doc.pages.size - 1) { menu = false; doc.movePage(index, index + 1) }
+                    MenuItem(if (page.meta.bookmarked) str(R.string.remove_bookmark) else str(R.string.add_bookmark), StiloIcons.Bookmark) {
                         menu = false
                         doc.toggleBookmark(page)
                     }
-                    MenuItem("Cambia carta", StiloIcons.Paper, enabled = page.meta.pdfAsset == null) { menu = false; onPaper() }
-                    MenuItem("Elimina", StiloIcons.Trash, danger = true, enabled = doc.pages.size > 1) { menu = false; onDelete() }
+                    MenuItem(str(R.string.change_paper), StiloIcons.Paper, enabled = page.meta.pdfAsset == null) { menu = false; onPaper() }
+                    MenuItem(str(R.string.delete), StiloIcons.Trash, danger = true, enabled = doc.pages.size > 1) { menu = false; onDelete() }
                 }
             }
         }

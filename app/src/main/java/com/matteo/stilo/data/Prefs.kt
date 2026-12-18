@@ -4,31 +4,47 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.annotation.StringRes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 @Serializable
 enum class Tool { PEN, ERASER, LASSO, SHAPE, TEXT, LASER, HAND }
 
 @Serializable
-enum class EraserMode(val label: String) { STROKE("Tratto intero"), PRECISE("Preciso") }
+enum class EraserMode(@StringRes private val res: Int) {
+    STROKE(R.string.eraser_stroke), PRECISE(R.string.eraser_precise);
 
-@Serializable
-enum class ShapeKind(val label: String) {
-    LINE("Linea"), ARROW("Freccia"), RECT("Rettangolo"), ELLIPSE("Ellisse"), TRIANGLE("Triangolo")
+    val label: String get() = str(res)
 }
 
 @Serializable
-enum class PenButtonAction(val label: String) {
-    ERASE("Gomma finché premuto"),
-    LASSO("Lazo finché premuto"),
-    TOGGLE("Alterna penna e gomma"),
-    UNDO("Annulla"),
-    NONE("Nessuna azione"),
+enum class ShapeKind(@StringRes private val res: Int) {
+    LINE(R.string.shape_line), ARROW(R.string.shape_arrow), RECT(R.string.shape_rect),
+    ELLIPSE(R.string.shape_ellipse), TRIANGLE(R.string.shape_triangle);
+
+    val label: String get() = str(res)
 }
 
 @Serializable
-enum class ThemeMode(val label: String) { SYSTEM("Sistema"), LIGHT("Chiaro"), DARK("Scuro") }
+enum class PenButtonAction(@StringRes private val res: Int) {
+    ERASE(R.string.button_erase),
+    LASSO(R.string.button_lasso),
+    TOGGLE(R.string.button_toggle),
+    UNDO(R.string.button_undo),
+    NONE(R.string.button_none);
+
+    val label: String get() = str(res)
+}
+
+@Serializable
+enum class ThemeMode(@StringRes private val res: Int) {
+    SYSTEM(R.string.theme_system), LIGHT(R.string.theme_light), DARK(R.string.theme_dark);
+
+    val label: String get() = str(res)
+}
 
 @Serializable
 data class PenPreset(
@@ -70,12 +86,14 @@ data class Settings(
     val eraserSize: Int = 1,
     val eraserHighlighterOnly: Boolean = false,
     val eraserReturns: Boolean = false,
+    val eraserPressure: Boolean = true,
     val shape: ShapeKind = ShapeKind.LINE,
     val textSize: Float = 16f,
     val textColor: Int = rgb(0x171B2B),
     val textBold: Boolean = false,
     val fingerDraws: Boolean = false,
     val palmGuard: Boolean = true,
+    val fingerTapUndo: Boolean = true,
     val holdToShape: Boolean = true,
     val primaryButton: PenButtonAction = PenButtonAction.ERASE,
     val secondaryButton: PenButtonAction = PenButtonAction.UNDO,

@@ -8,6 +8,12 @@ import kotlin.math.max
 
 /** Calcoli geometrici per gomma e lazo. */
 object Geometry {
+    /**
+     * Quanto si allarga la gomma con la pressione [p] (0–1): una pressione da scrittura normale
+     * (circa 0,3) lascia la misura scelta, sfiorando si scende a metà, premendo forte si supera il doppio.
+     */
+    fun eraserPressureFactor(p: Float): Float = 0.5f + 1.7f * p.coerceIn(0f, 1f)
+
     fun distToSegment(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
         val dx = bx - ax
         val dy = by - ay
@@ -110,6 +116,43 @@ object Geometry {
             s.copy(id = newItemId(), points = pts, closed = false)
         }
     }
+
+    /**
+     * Quanta parte del tratto sta dentro [poly], misurata lungo la sua lunghezza e non contando i punti:
+     * le forme hanno solo i vertici (una linea ne ha due), e un lazo che taglia un angolo le perdeva.
+     */
+    fun insideFraction(s: InkStroke, poly: FloatArray) = insideFraction(outline(s), s.closed, poly)
+
+    /** Come sopra, per un contorno di coppie x, y; [closed] aggiunge il lato tra l'ultimo punto e il primo. */
+    fun insideFraction(xy: FloatArray, closed: Boolean, poly: FloatArray): Float {
+        val n = xy.size / 2
+        if (n == 0) return 0f
+        var total = 0f
+        var inside = 0f
+        val segments = if (closed && n > 2) n else n - 1
+        for (k in 0 until segments) {
+            val ax = xy[k * 2]
+            val ay = xy[k * 2 + 1]
+            val b = (k + 1) % n
+            val bx = xy[b * 2]
+            val by = xy[b * 2 + 1]
+            val len = hypot(bx - ax, by - ay)
+            if (len <= 0f) continue
+            val steps = ceil(len / SAMPLE).toInt().coerceIn(1, 48)
+            for (j in 0 until steps) {
+                val t = (j + 0.5f) / steps
+                if (contains(poly, ax + (bx - ax) * t, ay + (by - ay) * t)) inside += len / steps
+            }
+            total += len
+        }
+        if (total <= 0f) return if (contains(poly, xy[0], xy[1])) 1f else 0f
+        return inside / total
+    }
+
+    /** Il contorno di un tratto come coppie x, y. */
+    fun outline(s: InkStroke) = FloatArray(s.count * 2) { if (it % 2 == 0) s.x(it / 2) else s.y(it / 2) }
+
+    private const val SAMPLE = 6f
 
     /** Test punto-in-poligono; [poly] contiene coppie x, y. */
     fun contains(poly: FloatArray, x: Float, y: Float): Boolean {

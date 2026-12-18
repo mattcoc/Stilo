@@ -113,6 +113,9 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.matteo.stilo.R
+import com.matteo.stilo.str
+import com.matteo.stilo.plural
 
 private const val ALL = "all"
 private const val RECENT = "recent"
@@ -144,11 +147,11 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
 
     val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
-            busy = "Importo il PDF…"
+            busy = str(R.string.importing_pdf)
             scope.launch {
                 runCatching { repo.importPdf(uri, folder?.id) }
                     .onSuccess { onOpen(it.id) }
-                    .onFailure { snack.showSnackbar("Non riesco ad aprire questo PDF. Potrebbe essere protetto o danneggiato.") }
+                    .onFailure { snack.showSnackbar(str(R.string.pdf_open_failed)) }
                 busy = null
             }.invokeOnCompletion { busy = null }
         }
@@ -160,16 +163,16 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
     val notein by app.notein.state.collectAsState()
 
     fun quickNote() {
-        val day = LocalDate.now().format(DateTimeFormatter.ofPattern("d MMMM", Locale.ITALIAN))
+        val day = LocalDate.now().format(DateTimeFormatter.ofPattern(str(R.string.date_day_month), Locale.getDefault()))
         val s = app.settings.value
-        onOpen(repo.create("Nota del $day", folder?.id, Cover(5, CoverPattern.PREVIEW), s.lastTemplate, s.lastTone, s.lastFormat).id)
+        onOpen(repo.create(str(R.string.quick_note_title, day), folder?.id, Cover(5, CoverPattern.PREVIEW), s.lastTemplate, s.lastTone, s.lastFormat).id)
     }
 
     fun trash(n: NotebookMeta) {
         repo.save(n.copy(trashedAt = System.currentTimeMillis()))
         scope.launch {
             snack.currentSnackbarData?.dismiss()
-            if (snack.showSnackbar("“${n.title}” è nel cestino", "Annulla") == SnackbarResult.ActionPerformed) {
+            if (snack.showSnackbar(str(R.string.moved_to_trash, n.title), str(R.string.undo)) == SnackbarResult.ActionPerformed) {
                 repo.edit(n.id) { it.copy(trashedAt = null) }
             }
         }
@@ -192,7 +195,7 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
             TRASH -> library.notebooks.filter { it.trashedAt != null }
             else -> live.filter { it.folderId == section }
         }.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
-        val collator = Collator.getInstance(Locale.ITALIAN)
+        val collator = Collator.getInstance(Locale.getDefault())
         return when {
             section == TRASH -> base.sortedByDescending { it.trashedAt }
             settings.sortByName && section != RECENT -> base.sortedWith { a, b -> collator.compare(a.title, b.title) }
@@ -217,13 +220,15 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
         BoxWithConstraints(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End)),
         ) {
-        val roomy = maxWidth >= 700.dp
+        val roomy = maxWidth >= 820.dp
+        val sideInset = if (maxWidth < 420.dp) 16.dp else 24.dp
+        val gridGap = if (maxWidth < 520.dp) 16.dp else 24.dp
         Column {
             Row(
-                Modifier.fillMaxWidth().padding(start = if (openDrawer == null) 32.dp else 12.dp, end = 28.dp, top = 22.dp, bottom = 6.dp),
+                Modifier.fillMaxWidth().padding(start = if (openDrawer == null) sideInset else 12.dp, end = sideInset, top = 18.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (openDrawer != null) ToolButton(StiloIcons.Library, "Apri il menu", onClick = openDrawer)
+                if (openDrawer != null) ToolButton(StiloIcons.Library, str(R.string.open_menu), onClick = openDrawer)
                 AnimatedContent(
                     section, Modifier.weight(1f), contentAlignment = Alignment.CenterStart, label = "titolo",
                     transitionSpec = { fadeIn(tween(200, delayMillis = 40)) togetherWith fadeOut(tween(100)) using SizeTransform(clip = false) },
@@ -241,10 +246,10 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
                     }
                     Text(
                         when (section) {
-                            ALL -> "Tutte le note"
-                            RECENT -> "Recenti"
-                            FAVORITE -> "Preferiti"
-                            TRASH -> "Cestino"
+                            ALL -> str(R.string.all_notes)
+                            RECENT -> str(R.string.recent)
+                            FAVORITE -> str(R.string.favorites)
+                            TRASH -> str(R.string.trash)
                             else -> folder?.name.orEmpty()
                         },
                         Modifier.weight(1f, fill = false), style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -256,7 +261,7 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
                     app.settings.update { it.copy(sortByName = byName) }
                 }
                 if (section == TRASH) {
-                    TextButton({ emptying = true }, enabled = shown.isNotEmpty()) { Text("Svuota cestino") }
+                    TextButton({ emptying = true }, enabled = shown.isNotEmpty()) { Text(str(R.string.empty_trash)) }
                 } else {
                     NewButton(
                         onNotebook = { creating = true }, onQuick = ::quickNote,
@@ -267,11 +272,11 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
                 }
             }
             if (!roomy) {
-                SearchField(query, Modifier.padding(start = 32.dp, end = 28.dp, top = 8.dp).fillMaxWidth()) { query = it }
+                SearchField(query, Modifier.padding(start = sideInset, end = sideInset, top = 8.dp).fillMaxWidth()) { query = it }
             }
             if (section == TRASH && shown.isNotEmpty()) {
                 Text(
-                    "I quaderni restano qui ${Repository.TRASH_DAYS} giorni, poi vengono eliminati per sempre.",
+                    plural(R.plurals.trash_kept, Repository.TRASH_DAYS, Repository.TRASH_DAYS),
                     Modifier.padding(horizontal = 32.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -289,8 +294,8 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
                 Empty(section, query, live.isEmpty(), onNotebook = { creating = true }, onQuick = ::quickNote)
             } else {
                 LazyVerticalGrid(
-                    GridCells.Adaptive(164.dp), contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 18.dp, bottom = 40.dp),
-                    horizontalArrangement = Arrangement.spacedBy(30.dp), verticalArrangement = Arrangement.spacedBy(26.dp),
+                    GridCells.Adaptive(164.dp), contentPadding = PaddingValues(start = sideInset, end = sideInset, top = 18.dp, bottom = 40.dp),
+                    horizontalArrangement = Arrangement.spacedBy(gridGap), verticalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
                     if (subfolders.isNotEmpty()) item(key = "subfolders", span = { GridItemSpan(maxLineSpan) }) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -307,18 +312,18 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
                             onOpen = { onOpen(n.id) },
                         ) { dismiss ->
                             if (n.trashedAt != null) {
-                                MenuItem("Ripristina", StiloIcons.Restore) { dismiss(); repo.save(n.copy(trashedAt = null)) }
-                                MenuItem("Elimina per sempre", StiloIcons.Trash, danger = true) { dismiss(); deleting = n }
+                                MenuItem(str(R.string.restore), StiloIcons.Restore) { dismiss(); repo.save(n.copy(trashedAt = null)) }
+                                MenuItem(str(R.string.delete_forever), StiloIcons.Trash, danger = true) { dismiss(); deleting = n }
                             } else {
-                                MenuItem("Rinomina", StiloIcons.Edit) { dismiss(); renaming = n }
-                                MenuItem("Cambia copertina", StiloIcons.Palette) { dismiss(); dressing = n }
-                                MenuItem(if (n.favorite) "Togli dai preferiti" else "Aggiungi ai preferiti", StiloIcons.Star) {
+                                MenuItem(str(R.string.rename), StiloIcons.Edit) { dismiss(); renaming = n }
+                                MenuItem(str(R.string.change_cover), StiloIcons.Palette) { dismiss(); dressing = n }
+                                MenuItem(if (n.favorite) str(R.string.remove_favorite) else str(R.string.add_favorite), StiloIcons.Star) {
                                     dismiss()
                                     repo.save(n.copy(favorite = !n.favorite))
                                 }
-                                MenuItem("Sposta in una cartella", StiloIcons.Folder) { dismiss(); moving = n }
-                                MenuItem("Duplica", StiloIcons.Duplicate) { dismiss(); scope.launch { repo.duplicate(n.id) } }
-                                MenuItem("Sposta nel cestino", StiloIcons.Trash, danger = true) { dismiss(); trash(n) }
+                                MenuItem(str(R.string.move_to_folder), StiloIcons.Folder) { dismiss(); moving = n }
+                                MenuItem(str(R.string.duplicate), StiloIcons.Duplicate) { dismiss(); scope.launch { repo.duplicate(n.id) } }
+                                MenuItem(str(R.string.move_to_trash), StiloIcons.Trash, danger = true) { dismiss(); trash(n) }
                             }
                         }
                     }
@@ -360,7 +365,7 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
         }
     }
     renaming?.let { n ->
-        TextPrompt("Rinomina quaderno", "Titolo", n.title, "Rinomina", { renaming = null }) { t ->
+        TextPrompt(str(R.string.rename_notebook), str(R.string.title), n.title, str(R.string.rename), { renaming = null }) { t ->
             repo.edit(n.id) { it.copy(title = t) }
             renaming = null
         }
@@ -379,8 +384,8 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
     }
     deleting?.let { n ->
         Confirm(
-            "Eliminare “${n.title}” per sempre?", "Il quaderno e le sue ${n.pages.size} pagine non si potranno recuperare.",
-            "Elimina per sempre", { deleting = null },
+            str(R.string.delete_forever_q, n.title), plural(R.plurals.delete_notebook_body, n.pages.size, n.pages.size),
+            str(R.string.delete_forever), { deleting = null },
         ) {
             repo.deleteForever(n.id)
             deleting = null
@@ -389,8 +394,8 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
     if (emptying) {
         val all = library.notebooks.filter { it.trashedAt != null }
         Confirm(
-            "Svuotare il cestino?", if (all.size == 1) "Il quaderno non si potrà recuperare." else "I ${all.size} quaderni non si potranno recuperare.",
-            "Svuota cestino", { emptying = false },
+            str(R.string.empty_trash_q), plural(R.plurals.empty_trash_body, all.size, all.size),
+            str(R.string.empty_trash), { emptying = false },
         ) {
             all.forEach { repo.deleteForever(it.id) }
             emptying = false
@@ -404,11 +409,16 @@ fun LibraryScreen(app: StiloApp, library: Library, onOpen: (String) -> Unit, onS
     }
     folderDelete?.let { f ->
         val up = tree.parentOf(f.id)
-        val inside = if (tree.children(f.id).isEmpty()) "I quaderni che contiene" else "I quaderni e le cartelle che contiene"
+        val withFolders = tree.children(f.id).isNotEmpty()
         Confirm(
-            "Eliminare la cartella “${f.name}”?",
-            if (up != null) "$inside passano in “${up.name}”." else "$inside restano in Stilo, fuori da questa cartella.",
-            "Elimina cartella", { folderDelete = null },
+            str(R.string.delete_folder_q, f.name),
+            when {
+                up != null && withFolders -> str(R.string.delete_folder_move_all, up.name)
+                up != null -> str(R.string.delete_folder_move, up.name)
+                withFolders -> str(R.string.delete_folder_keep_all)
+                else -> str(R.string.delete_folder_keep)
+            },
+            str(R.string.delete_folder), { folderDelete = null },
         ) {
             if (saved == f.id) saved = up?.id ?: ALL
             repo.deleteFolder(f.id)
@@ -433,16 +443,16 @@ private fun Sidebar(
             Row(Modifier.padding(start = 12.dp, top = 22.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Stilo", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 27.sp, color = MaterialTheme.colorScheme.primary)
             }
-            SideItem(StiloIcons.Library, "Tutte le note", live.size, section == ALL) { onPick(ALL) }
-            SideItem(StiloIcons.Clock, "Recenti", null, section == RECENT) { onPick(RECENT) }
-            SideItem(StiloIcons.Star, "Preferiti", live.count { it.favorite }, section == FAVORITE) { onPick(FAVORITE) }
-            SideItem(StiloIcons.Trash, "Cestino", library.notebooks.size - live.size, section == TRASH) { onPick(TRASH) }
+            SideItem(StiloIcons.Library, str(R.string.all_notes), live.size, section == ALL) { onPick(ALL) }
+            SideItem(StiloIcons.Clock, str(R.string.recent), null, section == RECENT) { onPick(RECENT) }
+            SideItem(StiloIcons.Star, str(R.string.favorites), live.count { it.favorite }, section == FAVORITE) { onPick(FAVORITE) }
+            SideItem(StiloIcons.Trash, str(R.string.trash), library.notebooks.size - live.size, section == TRASH) { onPick(TRASH) }
             Row(Modifier.padding(start = 12.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Cartelle", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                    str(R.string.folders), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                ToolButton(StiloIcons.Plus, "Nuova cartella", tint = MaterialTheme.colorScheme.onSurfaceVariant) { onNewFolder(null) }
+                ToolButton(StiloIcons.Plus, str(R.string.new_folder), tint = MaterialTheme.colorScheme.onSurfaceVariant) { onNewFolder(null) }
             }
             LazyColumn(Modifier.weight(1f)) {
                 items(tree.ordered { it in opened }, key = { it.first.id }) { (f, depth) ->
@@ -455,20 +465,20 @@ private fun Sidebar(
                             indent = depth, folderRow = true, expanded = if (nested) f.id in opened else null, onExpand = { onToggle(f.id) },
                         ) { onPick(f.id) }
                         Menu(menu, { menu = false }) {
-                            MenuItem("Nuova sottocartella", StiloIcons.FolderPlus) { menu = false; onNewFolder(f) }
-                            MenuItem("Modifica cartella", StiloIcons.Edit) { menu = false; onEditFolder(f) }
-                            MenuItem("Elimina cartella", StiloIcons.Trash, danger = true) { menu = false; onDeleteFolder(f) }
+                            MenuItem(str(R.string.new_subfolder), StiloIcons.FolderPlus) { menu = false; onNewFolder(f) }
+                            MenuItem(str(R.string.edit_folder), StiloIcons.Edit) { menu = false; onEditFolder(f) }
+                            MenuItem(str(R.string.delete_folder), StiloIcons.Trash, danger = true) { menu = false; onDeleteFolder(f) }
                         }
                     }
                 }
                 if (library.folders.isEmpty()) item {
                     Text(
-                        "Raccogli i quaderni per materia o progetto.", Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        str(R.string.folders_hint), Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            SideItem(StiloIcons.Gear, "Impostazioni", null, false, onClick = onSettings)
+            SideItem(StiloIcons.Gear, str(R.string.settings), null, false, onClick = onSettings)
             Spacer(Modifier.height(12.dp))
         }
     }
@@ -485,7 +495,7 @@ private fun SideItem(
     Row(
         Modifier.fillMaxWidth().height(46.dp).clip(MaterialTheme.shapes.small)
             .background(bg)
-            .combinedClickable(onLongClick = onLong, onLongClickLabel = onLong?.let { "Azioni" }, onClick = onClick)
+            .combinedClickable(onLongClick = onLong, onLongClickLabel = onLong?.let { str(R.string.actions) }, onClick = onClick)
             .padding(start = 12.dp + 18.dp * indent.coerceAtMost(4), end = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -499,7 +509,7 @@ private fun SideItem(
                     val turn by animateFloatAsState(if (expanded) 90f else 0f, label = "freccia")
                     Box(
                         Modifier.fillMaxSize().clip(CircleShape)
-                            .clickable(onClickLabel = if (expanded) "Chiudi $label" else "Apri $label", onClick = onExpand),
+                            .clickable(onClickLabel = if (expanded) str(R.string.collapse_x, label) else str(R.string.expand_x, label), onClick = onExpand),
                         contentAlignment = Alignment.Center,
                     ) { Icon(StiloIcons.Chevron, null, Modifier.size(18.dp).rotate(turn), tint = scheme.onSurfaceVariant) }
                 }
@@ -514,7 +524,7 @@ private fun SearchField(query: String, modifier: Modifier, onChange: (String) ->
     BasicTextField(
         query, onChange, singleLine = true, cursorBrush = SolidColor(scheme.primary),
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
-        modifier = modifier.semantics { contentDescription = "Cerca per titolo" },
+        modifier = modifier.semantics { contentDescription = str(R.string.search_title) },
         decorationBox = { field ->
             Row(
                 Modifier.height(44.dp).clip(CircleShape).background(scheme.surface).padding(start = 14.dp, end = 4.dp),
@@ -522,10 +532,10 @@ private fun SearchField(query: String, modifier: Modifier, onChange: (String) ->
             ) {
                 Icon(StiloIcons.Search, null, Modifier.size(19.dp), tint = scheme.onSurfaceVariant)
                 Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text("Cerca per titolo", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                    if (query.isEmpty()) Text(str(R.string.search_title), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                     field()
                 }
-                if (query.isNotEmpty()) ToolButton(StiloIcons.Close, "Cancella ricerca") { onChange("") }
+                if (query.isNotEmpty()) ToolButton(StiloIcons.Close, str(R.string.clear_search)) { onChange("") }
             }
         },
     )
@@ -535,10 +545,10 @@ private fun SearchField(query: String, modifier: Modifier, onChange: (String) ->
 private fun SortButton(byName: Boolean, onChange: (Boolean) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        ToolButton(StiloIcons.Sort, "Ordina") { open = true }
+        ToolButton(StiloIcons.Sort, str(R.string.sort)) { open = true }
         Menu(open, { open = false }) {
-            MenuItem("Data di creazione", if (byName) StiloIcons.Clock else StiloIcons.Check) { open = false; onChange(false) }
-            MenuItem("Titolo", if (byName) StiloIcons.Check else StiloIcons.Text) { open = false; onChange(true) }
+            MenuItem(str(R.string.sort_created), if (byName) StiloIcons.Clock else StiloIcons.Check) { open = false; onChange(false) }
+            MenuItem(str(R.string.title), if (byName) StiloIcons.Check else StiloIcons.Text) { open = false; onChange(true) }
         }
     }
 }
@@ -550,14 +560,14 @@ private fun NewButton(onNotebook: () -> Unit, onQuick: () -> Unit, onPdf: () -> 
         Button({ open = true }, Modifier.height(44.dp), contentPadding = PaddingValues(start = 14.dp, end = 20.dp)) {
             Icon(StiloIcons.Plus, null, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Nuovo")
+            Text(str(R.string.new_item))
         }
         Menu(open, { open = false }) {
-            MenuItem("Quaderno", StiloIcons.Notebook) { open = false; onNotebook() }
-            MenuItem("Nota rapida", StiloIcons.Lightning) { open = false; onQuick() }
-            MenuItem("Importa PDF", StiloIcons.PdfFile) { open = false; onPdf() }
-            MenuItem("Importa da Notein", StiloIcons.Import) { open = false; onNotein() }
-            MenuItem("Cartella", StiloIcons.FolderPlus) { open = false; onFolder() }
+            MenuItem(str(R.string.notebook), StiloIcons.Notebook) { open = false; onNotebook() }
+            MenuItem(str(R.string.quick_note), StiloIcons.Lightning) { open = false; onQuick() }
+            MenuItem(str(R.string.import_pdf), StiloIcons.PdfFile) { open = false; onPdf() }
+            MenuItem(str(R.string.import_notein), StiloIcons.Import) { open = false; onNotein() }
+            MenuItem(str(R.string.folder), StiloIcons.FolderPlus) { open = false; onFolder() }
         }
     }
 }
@@ -586,7 +596,7 @@ private fun NotebookCard(
                 n.cover, n.title, thumb, n.pages.firstOrNull(),
                 Modifier.fillMaxWidth().combinedClickable(
                     interactionSource = press, indication = LocalIndication.current,
-                    onClickLabel = "Apri ${n.title}", onLongClickLabel = "Azioni", onLongClick = { menu = true }, onClick = open,
+                    onClickLabel = str(R.string.open_x, n.title), onLongClickLabel = str(R.string.actions), onLongClick = { menu = true }, onClick = open,
                 ),
             )
             FavoriteBadge(n.favorite, Modifier.align(Alignment.TopEnd).padding(8.dp))
@@ -598,7 +608,7 @@ private fun NotebookCard(
                     n.title, Modifier.padding(end = 40.dp), style = MaterialTheme.typography.titleSmall.copy(lineBreak = LineBreak.Heading),
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
-                val pages = if (n.pages.size == 1) "1 pagina" else "${n.pages.size} pagine"
+                val pages = plural(R.plurals.pages, n.pages.size, n.pages.size)
                 Text(
                     "${whenText(n.born)}, $pages", Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -612,7 +622,7 @@ private fun NotebookCard(
                 }
             }
             Box(Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-4).dp)) {
-                ToolButton(StiloIcons.More, "Azioni per ${n.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant) { menu = true }
+                ToolButton(StiloIcons.More, str(R.string.actions_for, n.title), tint = MaterialTheme.colorScheme.onSurfaceVariant) { menu = true }
                 Menu(menu, { menu = false }) { menuItems { menu = false } }
             }
         }
@@ -630,7 +640,7 @@ private fun FavoriteBadge(visible: Boolean, modifier: Modifier) {
         Box(
             Modifier.size(28.dp).clip(CircleShape).background(Color(0xE6FFFFFF)),
             contentAlignment = Alignment.Center,
-        ) { Icon(StiloIcons.StarFilled, "Preferito", Modifier.size(17.dp), tint = Color(0xFFF2B200)) }
+        ) { Icon(StiloIcons.StarFilled, str(R.string.favorite), Modifier.size(17.dp), tint = Color(0xFFF2B200)) }
     }
 }
 
@@ -642,36 +652,36 @@ private fun whenText(time: Long): String {
     val at = Instant.ofEpochMilli(time).atZone(zone)
     val today = LocalDate.now(zone)
     return when {
-        at.toLocalDate() == today -> "Oggi alle ${at.format(DateTimeFormatter.ofPattern("HH:mm"))}"
-        at.toLocalDate() == today.minusDays(1) -> "Ieri"
-        at.year == today.year -> at.format(DateTimeFormatter.ofPattern("d MMMM", Locale.ITALIAN))
-        else -> at.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ITALIAN))
+        at.toLocalDate() == today -> str(R.string.today_at, at.format(DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)))
+        at.toLocalDate() == today.minusDays(1) -> str(R.string.yesterday)
+        at.year == today.year -> at.format(DateTimeFormatter.ofPattern(str(R.string.date_day_month), Locale.getDefault()))
+        else -> at.format(DateTimeFormatter.ofPattern(str(R.string.date_full), Locale.getDefault()))
     }
 }
 
 @Composable
 private fun Empty(section: String, query: String, nothingAtAll: Boolean, onNotebook: () -> Unit, onQuick: () -> Unit) {
     when {
-        query.isNotBlank() -> CenterMessage("Nessun risultato", "Nessun quaderno ha “${query.trim()}” nel titolo.")
-        section == TRASH -> CenterMessage("Il cestino è vuoto", "I quaderni eliminati restano qui ${Repository.TRASH_DAYS} giorni.")
+        query.isNotBlank() -> CenterMessage(str(R.string.no_results), str(R.string.no_results_body, query.trim()))
+        section == TRASH -> CenterMessage(str(R.string.trash_empty), plural(R.plurals.trash_empty_body, Repository.TRASH_DAYS, Repository.TRASH_DAYS))
         section == FAVORITE && !nothingAtAll ->
-            CenterMessage("Nessun preferito", "Tieni premuto un quaderno e scegli “Aggiungi ai preferiti” per ritrovarlo qui.")
+            CenterMessage(str(R.string.no_favorites), str(R.string.no_favorites_body))
         else -> Column(
             Modifier.fillMaxSize().padding(bottom = 60.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            NotebookCover(Cover(0, CoverPattern.BAND), "Il tuo primo quaderno", null, null, Modifier.width(150.dp))
+            NotebookCover(Cover(0, CoverPattern.BAND), str(R.string.first_notebook), null, null, Modifier.width(150.dp))
             Spacer(Modifier.height(26.dp))
             Text(
-                if (nothingAtAll) "Inizia a scrivere" else "Questa cartella è vuota", style = MaterialTheme.typography.titleLarge,
+                if (nothingAtAll) str(R.string.start_writing) else str(R.string.folder_empty), style = MaterialTheme.typography.titleLarge,
             )
             Text(
-                "Crea un quaderno, oppure apri una nota rapida e scrivi subito.",
+                str(R.string.empty_body),
                 Modifier.padding(top = 6.dp, bottom = 20.dp), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onNotebook) { Text("Crea quaderno") }
-                TextButton(onQuick) { Text("Nota rapida") }
+                Button(onNotebook) { Text(str(R.string.create_notebook)) }
+                TextButton(onQuick) { Text(str(R.string.quick_note)) }
             }
         }
     }
@@ -683,7 +693,7 @@ private fun FolderChip(f: Folder, count: Int, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.height(52.dp).widthIn(min = 164.dp, max = 320.dp).clip(MaterialTheme.shapes.medium).background(scheme.surface)
-            .clickable(onClickLabel = "Apri la cartella ${f.name}", onClick = onClick).padding(horizontal = 16.dp),
+            .clickable(onClickLabel = str(R.string.open_folder_x, f.name), onClick = onClick).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(StiloIcons.Folder, null, Modifier.size(22.dp), tint = cloth(f.color))
@@ -697,19 +707,18 @@ private fun FolderChip(f: Folder, count: Int, onClick: () -> Unit) {
 private fun NoteinDialog(state: NoteinImport.State, onDismiss: () -> Unit) {
     if (state.running) {
         val count = when (state.notes) {
-            0 -> "Leggo il backup di Notein…"
-            1 -> "Importo da Notein… 1 nota fatta"
-            else -> "Importo da Notein… ${state.notes} note fatte"
+            0 -> str(R.string.notein_reading)
+            else -> plural(R.plurals.notein_progress, state.notes, state.notes)
         }
         BusyOverlay(if (state.current != null) "$count\n${state.current}" else count)
         return
     }
-    StiloDialog("Importa da Notein", onDismiss, 460.dp, actions = { Button(onDismiss) { Text("Ok") } }) {
+    StiloDialog(str(R.string.import_notein), onDismiss, 460.dp, actions = { Button(onDismiss) { Text(str(R.string.ok)) } }) {
         Text(state.summary.orEmpty(), style = MaterialTheme.typography.bodyLarge)
         if (state.notes > 0) {
             Spacer(Modifier.height(12.dp))
             Text(
-                "Le copertine si aggiornano da sole. Se reimporti lo stesso backup, le note già presenti non vengono duplicate.",
+                str(R.string.notein_after),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

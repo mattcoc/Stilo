@@ -23,3 +23,6 @@ keystore.properties
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Materiale del video promozionale (fuori dal repository)
+/promo/

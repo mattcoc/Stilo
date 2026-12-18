@@ -37,6 +37,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
+import com.matteo.stilo.R
+import com.matteo.stilo.str
+import com.matteo.stilo.plural
 
 /**
  * Importa le note di Notein dal suo backup: una nota per file `.in` (uno zip con un database SQLite,
@@ -63,7 +66,7 @@ class NoteinImport(private val context: Context, private val repo: Repository, p
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Importazione interrotta", e)
-                "L'importazione si è interrotta. Le note già importate restano in Stilo."
+                str(R.string.notein_interrupted)
             }
             _state.value = State(false, run.done, summary = summary)
         }
@@ -177,7 +180,7 @@ class NoteinImport(private val context: Context, private val repo: Repository, p
             fun read(e: JsonObject) {
                 val id = e.str("id") ?: return
                 if (e.bool("inTrashBin") != true) {
-                    folders[id] = NoteinFolder(e.str("title")?.trim()?.ifEmpty { null } ?: "Cartella", e.str("parentId"), e.int("coverColor") ?: 0)
+                    folders[id] = NoteinFolder(e.str("title")?.trim()?.ifEmpty { null } ?: str(R.string.folder), e.str("parentId"), e.int("coverColor") ?: 0)
                 }
                 (e["children"] as? JsonArray)?.forEach { (it as? JsonObject)?.let(::read) }
             }
@@ -187,7 +190,7 @@ class NoteinImport(private val context: Context, private val repo: Repository, p
         private suspend fun importNote(dir: File) {
             val meta = obj(File(dir, "note_meta.json").readText()) ?: throw IOException("Dati della nota illeggibili")
             val noteId = meta.str("id") ?: throw IOException("Nota senza id")
-            val title = meta.str("title")?.trim()?.ifEmpty { null } ?: "Nota di Notein"
+            val title = meta.str("title")?.trim()?.ifEmpty { null } ?: str(R.string.notein_note)
             _state.value = State(true, done, title)
             val id = stableId("note", noteId)
             val modified = meta.long("lastModificationTime") ?: 0L
@@ -315,52 +318,29 @@ class NoteinImport(private val context: Context, private val repo: Repository, p
             val lines = ArrayList<String>()
             if (done == 0) {
                 if (folders.isNotEmpty() && failed == 0) {
-                    lines += if (moved > 0) "Ho sistemato le cartelle di Notein e rimesso a posto ${count(moved, "quaderno", "quaderni")}."
-                    else "Ho sistemato le cartelle di Notein."
+                    lines += if (moved > 0) plural(R.plurals.notein_fixed_moved, moved, moved) else str(R.string.notein_fixed)
                     return lines.joinToString("\n")
                 }
-                return if (failed > 0) {
-                    "Non sono riuscito a leggere i file scelti. Scegli i file .in della cartella di backup di Notein."
-                } else {
-                    "Nei file scelti non ci sono note di Notein. Scegli i file .in della cartella di backup di Notein su Google Drive."
-                }
+                return if (failed > 0) str(R.string.notein_unreadable) else str(R.string.notein_no_notes)
             }
             val written = added + updated
             if (written > 0) {
-                val notes = if (written == 1) "Importata 1 nota" else "Importate $written note"
-                lines += notes + when (foldersUsed) {
-                    0 -> "."
-                    1 -> ", in 1 cartella."
-                    else -> ", in $foldersUsed cartelle."
-                }
+                lines += plural(R.plurals.notein_imported, written, written) +
+                    if (foldersUsed == 0) "." else plural(R.plurals.notein_in_folders, foldersUsed, foldersUsed)
             }
-            if (updated > 0) lines += if (updated == 1) "1 era già in Stilo ed è stata aggiornata." else "$updated erano già in Stilo e sono state aggiornate."
-            if (unchanged > 0) {
-                lines += if (unchanged == 1) "1 nota era già in Stilo e non è cambiata." else "$unchanged note erano già in Stilo e non sono cambiate."
-            }
-            if (moved > 0) lines += if (moved == 1) "1 quaderno è tornato nella sua cartella." else "$moved quaderni sono tornati nelle loro cartelle."
-            if (outside > 0) {
-                lines += if (outside == 1) "1 nota non era in nessuna cartella neanche in Notein: la trovi in Tutte le note."
-                else "$outside note non erano in nessuna cartella neanche in Notein: le trovi in Tutte le note."
-            }
+            if (updated > 0) lines += plural(R.plurals.notein_updated, updated, updated)
+            if (unchanged > 0) lines += plural(R.plurals.notein_unchanged, unchanged, unchanged)
+            if (moved > 0) lines += plural(R.plurals.notein_moved, moved, moved)
+            if (outside > 0) lines += plural(R.plurals.notein_outside, outside, outside)
             if (lost > 0) {
-                lines += if (folders.isEmpty()) {
-                    "${count(lost, "nota era", "note erano")} in una cartella, ma non hai scelto il file folder.tree: " +
-                        "importa di nuovo scegliendo anche quello e tornano al loro posto, senza doppioni."
-                } else {
-                    "${count(lost, "nota era", "note erano")} in cartelle che nel backup non ci sono più (forse nel cestino di Notein): " +
-                        "le trovi in Tutte le note."
-                }
+                lines += if (folders.isEmpty()) plural(R.plurals.notein_lost_no_tree, lost, lost)
+                else plural(R.plurals.notein_lost_gone, lost, lost)
             }
-            if (failed > 0) lines += if (failed == 1) "1 file non sono riuscito a leggerlo." else "$failed file non sono riuscito a leggerli."
-            if (lossy > 0) {
-                lines += (if (lossy == 1) "In 1 nota" else "In $lossy note") +
-                    " c'erano elementi che Stilo non sa ancora mostrare (tabelle, audio, citazioni): il resto è stato importato."
-            }
+            if (failed > 0) lines += plural(R.plurals.notein_failed, failed, failed)
+            if (lossy > 0) lines += plural(R.plurals.notein_lossy, lossy, lossy)
             return lines.joinToString("\n")
         }
 
-        private fun count(n: Int, one: String, many: String) = if (n == 1) "1 $one" else "$n $many"
 
         private fun thumbnail(id: String, page: PageMeta, items: List<PageItem>) {
             val store = AssetStore(repo.assetsDir(id))

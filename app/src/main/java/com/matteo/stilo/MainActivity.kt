@@ -31,6 +31,7 @@ import com.matteo.stilo.ui.BusyOverlay
 import com.matteo.stilo.ui.EditorScreen
 import com.matteo.stilo.ui.LibraryScreen
 import com.matteo.stilo.ui.LocalExtras
+import com.matteo.stilo.ui.HandTrainScreen
 import com.matteo.stilo.ui.PenProbeScreen
 import com.matteo.stilo.ui.SettingsDialog
 import com.matteo.stilo.ui.StiloTheme
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private var pendingPdf by mutableStateOf<Uri?>(null)
     private var settingsOpen by mutableStateOf(false)
     private var probeOpen by mutableStateOf(false)
+    private var handOpen by mutableStateOf(false)
     private var host: EditorHost? = null
 
     /** Quaderni aperti come schede, nell'ordine in cui sono stati aperti. */
@@ -99,7 +101,7 @@ class MainActivity : ComponentActivity() {
                     if (!library.ready) return@LaunchedEffect
                     runCatching { app.repo.importPdf(uri, null) }
                         .onSuccess { open(it.id) }
-                        .onFailure { toast("Non riesco ad aprire questo PDF. Potrebbe essere protetto o danneggiato.") }
+                        .onFailure { toast(str(R.string.pdf_open_failed)) }
                     pendingPdf = null
                 }
 
@@ -127,6 +129,7 @@ class MainActivity : ComponentActivity() {
                                     onCloseTab = { closeTab(it) },
                                     onHost = { new, old -> if (new != null || host === old) host = new },
                                     onSettings = { settingsOpen = true },
+                                    onTeach = { handOpen = true },
                                     onClose = { openId = null },
                                 )
                             }
@@ -136,11 +139,14 @@ class MainActivity : ComponentActivity() {
                         SettingsDialog(
                             app, inEditor = openId != null, onDismiss = { settingsOpen = false },
                             onProbe = { settingsOpen = false; probeOpen = true },
+                            onTeach = { settingsOpen = false; handOpen = true },
                         )
                     }
                     if (probeOpen) PenProbeScreen(app.settings, { keyProbe = it }) { probeOpen = false }
                     LaunchedEffect(probeOpen) { if (!probeOpen) host?.reclaimFocus() }
-                    if (pendingPdf != null) BusyOverlay("Importo il PDF…")
+                    if (handOpen) HandTrainScreen(app) { handOpen = false }
+                    LaunchedEffect(handOpen) { if (!handOpen) host?.reclaimFocus() }
+                    if (pendingPdf != null) BusyOverlay(str(R.string.importing_pdf))
                 }
             }
         }

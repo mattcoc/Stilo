@@ -9,6 +9,15 @@ import kotlin.math.sqrt
 // Solo funzioni pure: touches/split usano InkStroke e non sono testabili senza Android.
 class GeometryTest {
     @Test
+    fun gommaAPressioneCresceConLaPressione() {
+        assertEquals("pressione normale: misura scelta", 1f, Geometry.eraserPressureFactor(0.3f), 0.02f)
+        assertTrue(Geometry.eraserPressureFactor(0.05f) < 0.7f)
+        assertTrue(Geometry.eraserPressureFactor(1f) > 2f)
+        assertEquals("fuori scala si limita", Geometry.eraserPressureFactor(1f), Geometry.eraserPressureFactor(3f), 1e-6f)
+        assertEquals(Geometry.eraserPressureFactor(0f), Geometry.eraserPressureFactor(-1f), 1e-6f)
+    }
+
+    @Test
     fun distanzaConProiezioneDentroIlSegmento() {
         assertEquals(3f, Geometry.distToSegment(4f, 3f, 0f, 0f, 10f, 0f), 1e-5f)
         assertEquals(3f, Geometry.distToSegment(4f, -3f, 0f, 0f, 10f, 0f), 1e-5f)
@@ -55,5 +64,27 @@ class GeometryTest {
     fun poligonoDegenere() {
         assertFalse(Geometry.contains(FloatArray(0), 0f, 0f))
         assertFalse("segmento senza area", Geometry.contains(floatArrayOf(0f, 0f, 10f, 10f), 3f, 7f))
+    }
+
+    // Lazo: un quadrilatero 0..100 che taglia l'angolo in alto a destra.
+    private val lazo = floatArrayOf(-10f, -10f, 80f, -10f, 110f, 20f, 110f, 110f, -10f, 110f)
+
+    @Test
+    fun lazoPrendeLaLineaAncheSeLasciaFuoriPocoDiUnEstremo() {
+        // Una linea di soli due punti: prima serviva che fossero dentro entrambi.
+        val linea = floatArrayOf(0f, 50f, 115f, 50f)
+        assertTrue(Geometry.insideFraction(linea, false, lazo) >= 0.6f)
+        assertFalse(Geometry.insideFraction(floatArrayOf(0f, 50f, 300f, 50f), false, lazo) >= 0.6f)
+    }
+
+    @Test
+    fun lazoPrendeIlRettangoloConUnAngoloTagliato() {
+        // Rettangolo di soli quattro vertici, con un angolo fuori dal lazo: si misura lungo i lati.
+        val rettangolo = floatArrayOf(0f, 0f, 100f, 0f, 100f, 100f, 0f, 100f)
+        val dentro = Geometry.insideFraction(rettangolo, true, lazo)
+        assertTrue("dentro $dentro", dentro >= 0.6f && dentro < 1f)
+        // Lo stesso rettangolo spostato quasi tutto fuori non viene preso.
+        val fuori = FloatArray(8) { if (it % 2 == 0) rettangolo[it] + 90f else rettangolo[it] }
+        assertFalse(Geometry.insideFraction(fuori, true, lazo) >= 0.6f)
     }
 }

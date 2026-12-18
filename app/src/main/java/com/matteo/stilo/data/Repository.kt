@@ -30,6 +30,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 data class Library(
     val notebooks: List<NotebookMeta> = emptyList(),
@@ -141,7 +143,7 @@ class Repository(private val context: Context, private val scope: CoroutineScope
     suspend fun duplicate(id: String): NotebookMeta? = withContext(io) {
         val src = get(id) ?: return@withContext null
         val now = System.currentTimeMillis()
-        val copy = src.copy(id = newId(), title = "${src.title} (copia)", created = now, modified = now, favorite = false)
+        val copy = src.copy(id = newId(), title = str(R.string.copy_title, src.title), created = now, modified = now, favorite = false)
         dir(id).copyRecursively(dir(copy.id), overwrite = true)
         writeMeta(copy)
         _library.update { it.copy(notebooks = it.notebooks + copy) }
@@ -232,7 +234,7 @@ class Repository(private val context: Context, private val scope: CoroutineScope
             val now = System.currentTimeMillis()
             val name = displayName(uri)?.replace(Regex("\\.pdf$", RegexOption.IGNORE_CASE), "")?.ifBlank { null }
             NotebookMeta(
-                id, name ?: "Documento PDF", folderId, Cover(5, CoverPattern.PREVIEW), now, now, pages = pages,
+                id, name ?: str(R.string.pdf_document), folderId, Cover(5, CoverPattern.PREVIEW), now, now, pages = pages,
             ).also(::save)
         } catch (e: Exception) {
             dir(id).deleteRecursively()
@@ -312,6 +314,9 @@ class Repository(private val context: Context, private val scope: CoroutineScope
 
     // ---- Backup ----
 
+    /** Chiamato (su un thread di lavoro) dopo un ripristino. */
+    var onRestored: () -> Unit = {}
+
     suspend fun backup(target: Uri) = withContext(io) {
         writeBackup(context.contentResolver.openOutputStream(target, "wt") ?: throw IOException("Impossibile scrivere il file"))
     }
@@ -374,7 +379,12 @@ class Repository(private val context: Context, private val scope: CoroutineScope
             }.getOrDefault(emptyList())
             val merged = _library.value.folders + extra.filter { f -> _library.value.folders.none { it.id == f.id } }
             write(foldersFile, json.encodeToString(folderList, merged).toByteArray())
+            // La calligrafia del backup si prende solo se qui non se n'è ancora insegnata una.
+            val hand = File(tmp, HandwritingStore.FILE_NAME)
+            val mineHand = File(root, HandwritingStore.FILE_NAME)
+            if (hand.isFile && !mineHand.exists()) hand.copyTo(mineHand)
             reload()
+            onRestored()
             count
         } finally {
             tmp.deleteRecursively()

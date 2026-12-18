@@ -4,6 +4,10 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Variante per il video promozionale (-Pstilo.demo=true): app separata con contenuti di esempio.
+// Senza la proprietà la build resta identica e il codice in src/demo non viene compilato.
+val demo = providers.gradleProperty("stilo.demo").orNull == "true"
+
 android {
     namespace = "com.matteo.stilo"
     compileSdk {
@@ -14,12 +18,13 @@ android {
         applicationId = "com.matteo.stilo"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.1.1"
         // Da dove arrivano gli aggiornamenti: le release di questo repository GitHub.
         // Chi pubblica un fork può indicare il proprio con -Pstilo.updateRepo=utente/repo, o "" per spegnerli.
-        val updateRepo = providers.gradleProperty("stilo.updateRepo").getOrElse("mattcoc/Stilo")
+        val updateRepo = if (demo) "" else providers.gradleProperty("stilo.updateRepo").getOrElse("mattcoc/Stilo")
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
+        if (demo) applicationIdSuffix = ".demo"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -37,12 +42,27 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    androidResources {
+        generateLocaleConfig = true
+    }
     buildFeatures {
         compose = true
         buildConfig = true
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+    if (demo) {
+        sourceSets {
+            getByName("main") {
+                java.srcDir("src/demo/java")
+                kotlin.srcDir("src/demo/java")
+                assets.srcDir("src/demo/assets")
+            }
+            // Il manifest della demo si aggiunge a quello principale (avvio, controllo da adb).
+            getByName("release").manifest.srcFile("src/demo/AndroidManifest.xml")
+            getByName("debug").manifest.srcFile("src/demo/AndroidManifest.xml")
+        }
     }
 }
 

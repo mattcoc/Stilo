@@ -27,6 +27,8 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 /**
  * Mostra le pagine in scorrimento verticale. Il contenuto è disegnato in tasselli da [TILE] pixel su
@@ -168,20 +170,40 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
         return first..last
     }
 
-    private fun clamp() {
-        val half = doc.maxWidth * scale / 2
-        val side = SIDE * density
-        // Se la pagina sta nella larghezza dello schermo resta ferma al centro: niente spostamenti di lato.
-        // Ingrandita oltre lo schermo si sposta solo fino ai suoi bordi.
-        tx = if (half * 2 + side * 2 <= width) width / 2f
-        else if (half * 2 <= width + 1f) width / 2f
-        else tx.coerceIn(width - half, half)
+    /**
+     * [soft]: durante trascinamenti e inerzia, se il limite laterale si stringe di colpo (esce di vista una
+     * pagina più larga) la vista ci arriva scivolando invece di saltare.
+     */
+    private fun clamp(soft: Boolean = false) {
         val h = doc.height * scale + ADD_ZONE * density
         ty = if (h + 2 * margin <= height) {
             max(margin, (height - doc.height * scale) / 2 - ADD_ZONE * density / 2)
         } else {
             ty.coerceIn(height - bottomInset - margin - h, margin)
         }
+        val target = horizontalTarget()
+        val step = SNAP_STEP * density
+        tx = if (!soft || abs(target - tx) <= step) target else tx + (if (target > tx) step else -step)
+    }
+
+    /**
+     * Dove deve stare il centro in orizzontale. Conta la pagina più larga tra quelle che si vedono, non
+     * la più larga del quaderno: una pagina che sta nello schermo resta ferma al centro anche se più
+     * avanti ce n'è una più grande. Ingrandita oltre lo schermo si sposta solo fino ai suoi bordi.
+     */
+    private fun horizontalTarget(): Float {
+        val half = visibleWidth() * scale / 2
+        return if (half * 2 <= width + 1f) width / 2f else tx.coerceIn(width - half, half)
+    }
+
+    private fun visibleWidth(): Float {
+        var w = 0f
+        for (p in doc.pages) {
+            val top = pageTop(p)
+            if (top >= height) break
+            if (top + p.height * scale > 0) w = max(w, p.width)
+        }
+        return if (w > 0f) w else doc.pages.getOrNull(doc.currentPage)?.width ?: doc.maxWidth
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -212,8 +234,8 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
 
     // ---- Movimento ----
 
-    private fun moved() {
-        clamp()
+    private fun moved(soft: Boolean = false) {
+        clamp(soft)
         val mid = height * 0.4f
         val current = doc.pages.indexOfLast { pageTop(it) <= mid }.coerceAtLeast(0)
         if (current != doc.currentPage) doc.currentPage = current
@@ -226,15 +248,15 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
         fittedPage = null
         tx += dx
         ty += dy
-        moved()
+        moved(soft = true)
     }
 
     /** Sposta la vista a un offset verticale assoluto: usato da inerzia e animazioni. */
-    fun setOffset(x: Float, y: Float): Boolean {
+    fun setOffset(x: Float, y: Float, soft: Boolean = false): Boolean {
         tx = x
         ty = y
-        moved()
-        return abs(tx - x) < 1f && abs(ty - y) < 1f
+        moved(soft)
+        return abs(ty - y) < 1f && (soft || abs(tx - x) < 1f)
     }
 
     fun zoomBy(factor: Float, fx: Float, fy: Float) {
@@ -336,6 +358,16 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
 
     /** Fine di un gesto: ci si allinea ai pixel e si passa ai tasselli alla nuova risoluzione. */
     fun settle() {
+        // A fine gesto la vista finisce di rientrare nei limiti laterali, con un breve scivolamento.
+        val wanted = horizontalTarget()
+        if (abs(wanted - tx) > 1f) {
+            val from = tx
+            animateTo(180) { f ->
+                tx = from + (wanted - from) * f
+                moved(soft = true)
+            }
+            return // alla fine dell'animazione si torna qui
+        }
         zooming = false
         tx = tx.roundToInt().toFloat()
         ty = ty.roundToInt().toFloat()
@@ -429,7 +461,7 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
         hintPaint.color = hintColor
         canvas.drawRoundRect(rectF, 10f * density, 10f * density, dashPaint)
         val baseline = rectF.centerY() - (hintPaint.ascent() + hintPaint.descent()) / 2
-        canvas.drawText("+  Aggiungi pagina", rectF.centerX(), baseline, hintPaint)
+        canvas.drawText(str(R.string.add_page_zone), rectF.centerX(), baseline, hintPaint)
     }
 
     // ---- Tasselli ----
@@ -650,5 +682,6 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
         private const val WORKERS = 3
         private const val ADD_ZONE = 88f
         private const val SIDE = 16f
+        private const val SNAP_STEP = 28f
     }
 }

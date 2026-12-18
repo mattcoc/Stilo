@@ -56,6 +56,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okio.BufferedSink
 import okio.source
+import com.matteo.stilo.R
+import com.matteo.stilo.str
+import com.matteo.stilo.plural
 
 /**
  * Backup su un server Nextcloud scelto dall'utente: ognuno collega il proprio. L'accesso passa dal
@@ -130,7 +133,7 @@ class Nextcloud(private val context: Context, private val repo: Repository, priv
         pending?.cancel()
         pending = scope.launch {
             try {
-                _status.update { it.copy(busy = "Contatto il server…", error = null, notice = null) }
+                _status.update { it.copy(busy = str(R.string.nc_contacting), error = null, notice = null) }
                 val start = withContext(Dispatchers.IO) {
                     call(Request.Builder().url("$server/index.php/login/v2").post(FormBody.Builder().build()).build(), ::json)
                 }
@@ -153,12 +156,12 @@ class Nextcloud(private val context: Context, private val repo: Repository, priv
                     val password = done.string("appPassword") ?: throw NotNextcloud()
                     val login = done.string("loginName") ?: throw NotNextcloud()
                     val real = done.string("server")?.let(WebDav::normalizeServer) ?: server
-                    _status.update { it.copy(loginUrl = null, busy = "Collego l'account…") }
+                    _status.update { it.copy(loginUrl = null, busy = str(R.string.nc_linking)) }
                     finish(real, login, password, fromBrowser = true)
                     return@launch
                 }
                 _status.update { it.copy(loginUrl = null) }
-                fail("Tempo scaduto. Premi di nuovo Collega per riprovare.")
+                fail(str(R.string.nc_timeout))
             } catch (e: CancellationException) {
                 _status.update { it.copy(loginUrl = null, busy = null) }
                 throw e
@@ -176,13 +179,13 @@ class Nextcloud(private val context: Context, private val repo: Repository, priv
         pending?.cancel()
         pending = scope.launch {
             try {
-                _status.update { it.copy(busy = "Controllo l'accesso…", error = null, notice = null) }
+                _status.update { it.copy(busy = str(R.string.nc_checking), error = null, notice = null) }
                 finish(server, login.trim(), password.trim(), fromBrowser = false)
             } catch (e: CancellationException) {
                 _status.update { it.copy(busy = null) }
                 throw e
             } catch (e: Exception) {
-                fail(if (e is HttpError && e.code == 401) "Nome utente o password per app non corretti." else describe(e))
+                fail(if (e is HttpError && e.code == 401) str(R.string.nc_bad_login) else describe(e))
             }
         }
     }
@@ -204,7 +207,7 @@ class Nextcloud(private val context: Context, private val repo: Repository, priv
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: ActivityNotFoundException) {
-            throw Friendly("Non trovo un browser per accedere a Nextcloud.")
+            throw Friendly(str(R.string.nc_no_browser))
         }
     }
 
@@ -292,7 +295,7 @@ class Nextcloud(private val context: Context, private val repo: Repository, priv
 
     fun backupNow() {
         scope.launch {
-            if (backup(onlyIfChanged = false) == Outcome.DONE) _status.update { it.copy(notice = "Backup salvato su Nextcloud.") }
+            if (backup(onlyIfChanged = false) == Outcome.DONE) _status.update { it.copy(notice = str(R.string.nc_saved)) }
         }
     }
 
@@ -312,17 +315,17 @@ class Nextcloud(private val context: Context, private val repo: Repository, priv
         if (onlyIfChanged && repo.lastChange() <= _status.value.lastBackup) return Outcome.SKIPPED
         val tmp = File(context.cacheDir, "nextcloud-backup.zip")
         try {
-            _status.update { it.copy(busy = "Preparo il backup…", error = null, notice = null) }
+            _status.update { it.copy(busy = str(R.string.nc_preparing), error = null, notice = null) }
             try {
                 repo.backup(tmp.outputStream())
             } catch (e: IOException) {
-                throw Friendly("Non riesco a preparare il backup sul tablet: forse manca spazio.")
+                throw Friendly(str(R.string.nc_no_space_local))
             }
             withContext(Dispatchers.IO) {
                 val folder = WebDav.folder(account.server, account.user)
                 makeFolder(folder, account, password)
                 val name = WebDav.backupName(LocalDateTime.now())
-                val body = Progress(tmp) { p -> _status.update { it.copy(busy = "Carico su Nextcloud… $p%") } }
+                val body = Progress(tmp) { p -> _status.update { it.copy(busy = str(R.string.nc_uploading, p)) } }
                 call(dav(folder.newBuilder().addPathSegment(name).build(), account, password).put(body).build()) { }
                 prune(folder, account, password)
             }
@@ -354,7 +357,7 @@ class Nextcloud(private val context: Context, private val repo: Repository, priv
             lock.withLock {
                 val tmp = File(context.cacheDir, "nextcloud-restore.zip")
                 try {
-                    _status.update { it.copy(busy = "Scarico il backup…", error = null, notice = null) }
+                    _status.update { it.copy(busy = str(R.string.nc_downloading), error = null, notice = null) }
                     val (account, password) = withContext(Dispatchers.IO) { credentials() } ?: throw Friendly(LOST)
                     withContext(Dispatchers.IO) {
                         val url = WebDav.folder(account.server, account.user).newBuilder().addPathSegment(entry.name).build()
@@ -363,16 +366,15 @@ class Nextcloud(private val context: Context, private val repo: Repository, priv
                             tmp.outputStream().use { body.byteStream().copyTo(it) }
                         }
                     }
-                    _status.update { it.copy(busy = "Ripristino i quaderni…") }
+                    _status.update { it.copy(busy = str(R.string.nc_restoring)) }
                     val n = try {
                         repo.restore { tmp.inputStream() }
                     } catch (e: IOException) {
-                        throw Friendly("Questo file non è un backup di Stilo.")
+                        throw Friendly(str(R.string.nc_not_backup))
                     }
                     val notice = when (n) {
-                        0 -> "Hai già tutti i quaderni di questo backup, aggiornati."
-                        1 -> "Ripristinato 1 quaderno."
-                        else -> "Ripristinati $n quaderni."
+                        0 -> str(R.string.restore_nothing)
+                        else -> plural(R.plurals.restored, n, n)
                     }
                     _status.update { it.copy(busy = null, notice = notice) }
                 } catch (e: CancellationException) {
@@ -434,22 +436,22 @@ class Nextcloud(private val context: Context, private val repo: Repository, priv
     fun describe(e: Throwable): String = when (e) {
         is Friendly -> e.message.orEmpty()
         is HttpError -> when (e.code) {
-            401 -> "Nextcloud non accetta più l'accesso di Stilo: scollega e ricollega l'account."
-            403 -> "Il server non permette a Stilo di usare la cartella $FOLDER_LABEL."
-            404 -> "A questo indirizzo non risponde un server Nextcloud."
-            413 -> "Il server rifiuta file così grandi."
-            423 -> "La cartella $FOLDER_LABEL è bloccata sul server. Riprova tra poco."
-            507 -> "Spazio esaurito su Nextcloud."
-            in 500..599 -> "Il server ha un problema (errore ${e.code}). Riprova più tardi."
-            else -> "Il server ha risposto con un errore (${e.code})."
+            401 -> str(R.string.nc_revoked)
+            403 -> str(R.string.nc_forbidden, FOLDER_LABEL)
+            404 -> str(R.string.nc_not_nextcloud)
+            413 -> str(R.string.nc_too_large)
+            423 -> str(R.string.nc_locked, FOLDER_LABEL)
+            507 -> str(R.string.nc_full)
+            in 500..599 -> str(R.string.nc_server_error, e.code)
+            else -> str(R.string.nc_http_error, e.code)
         }
-        is NotNextcloud -> "A questo indirizzo non risponde un server Nextcloud."
-        is UnknownHostException -> "Server non trovato: controlla l'indirizzo e la connessione."
-        is SSLException -> "Connessione sicura non riuscita: il certificato del server non è valido."
-        is SocketTimeoutException -> "Il server non risponde. Riprova più tardi."
-        is ConnectException -> "Impossibile raggiungere il server."
-        is IOException -> "La connessione con il server si è interrotta."
-        else -> "Qualcosa è andato storto."
+        is NotNextcloud -> str(R.string.nc_not_nextcloud)
+        is UnknownHostException -> str(R.string.nc_host_not_found)
+        is SSLException -> str(R.string.nc_bad_certificate)
+        is SocketTimeoutException -> str(R.string.nc_no_answer)
+        is ConnectException -> str(R.string.nc_unreachable)
+        is IOException -> str(R.string.nc_interrupted)
+        else -> str(R.string.nc_generic)
     }
 
     /** Corpo del caricamento che dice quanto manca. */
@@ -525,8 +527,8 @@ class Nextcloud(private val context: Context, private val repo: Repository, priv
         private const val K_LAST_BACKUP = "lastBackup"
         private const val K_ERROR = "error"
         private const val K_TYPED = "typed"
-        private const val BAD_ADDRESS = "Scrivi l'indirizzo del tuo server Nextcloud, per esempio cloud.esempio.it. Serve una connessione https."
-        private const val LOST = "L'accesso a Nextcloud non si può più leggere su questo tablet: scollega e ricollega l'account."
+        private val BAD_ADDRESS get() = str(R.string.nc_bad_address)
+        private val LOST get() = str(R.string.nc_lost)
     }
 }
 

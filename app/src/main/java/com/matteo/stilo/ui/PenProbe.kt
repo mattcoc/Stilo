@@ -43,6 +43,8 @@ import com.matteo.stilo.data.PenButtonAction
 import com.matteo.stilo.data.SettingsStore
 import com.matteo.stilo.editor.EditorHost
 import kotlin.math.roundToInt
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 private class Sample(
     val tool: String, val pressure: Float, val tilt: Int?, val rate: Int, val buttons: List<String>, val hovering: Boolean,
@@ -104,17 +106,17 @@ private class ProbeView(
 
     private fun report(ev: MotionEvent, hovering: Boolean) {
         val buttons = buildList {
-            if (ev.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0) add("principale")
-            if (ev.buttonState and MotionEvent.BUTTON_STYLUS_SECONDARY != 0) add("secondo")
+            if (ev.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0) add(str(R.string.button_main_short))
+            if (ev.buttonState and MotionEvent.BUTTON_STYLUS_SECONDARY != 0) add(str(R.string.button_second_short))
             val other = ev.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_STYLUS_SECONDARY).inv()
-            if (other != 0) add("codice $other")
+            if (other != 0) add(str(R.string.button_code, other))
         }
         val tool = when (ev.getToolType(0)) {
-            MotionEvent.TOOL_TYPE_STYLUS -> "Penna"
-            MotionEvent.TOOL_TYPE_ERASER -> "Gomma della penna"
-            MotionEvent.TOOL_TYPE_FINGER -> "Dito"
-            MotionEvent.TOOL_TYPE_MOUSE -> "Mouse"
-            else -> "Sconosciuto"
+            MotionEvent.TOOL_TYPE_STYLUS -> str(R.string.tool_pen)
+            MotionEvent.TOOL_TYPE_ERASER -> str(R.string.tool_pen_eraser)
+            MotionEvent.TOOL_TYPE_FINGER -> str(R.string.tool_finger)
+            MotionEvent.TOOL_TYPE_MOUSE -> str(R.string.tool_mouse)
+            else -> str(R.string.tool_unknown)
         }
         val tilts = ev.device?.getMotionRange(MotionEvent.AXIS_TILT) != null
         val tilt = if (tilts) Math.toDegrees(ev.getAxisValue(MotionEvent.AXIS_TILT).toDouble()).roundToInt() else null
@@ -170,8 +172,8 @@ fun PenProbeScreen(store: SettingsStore, onProbe: (((KeyEvent) -> Unit)?) -> Uni
     val onKey = { ev: KeyEvent ->
         if (ev.action == KeyEvent.ACTION_DOWN && ev.keyCode != KeyEvent.KEYCODE_BACK) {
             val role = when (EditorHost.penButtonOf(ev)) {
-                0 -> " (pulsante principale)"
-                1 -> " (secondo pulsante)"
+                0 -> str(R.string.role_main)
+                1 -> str(R.string.role_second)
                 else -> ""
             }
             lastKey = KeyEvent.keyCodeToString(ev.keyCode).removePrefix("KEYCODE_") + role
@@ -180,7 +182,7 @@ fun PenProbeScreen(store: SettingsStore, onProbe: (((KeyEvent) -> Unit)?) -> Uni
     val view = remember {
         ProbeView(context, { s ->
             sample = s
-            if (s.buttons.isNotEmpty()) lastButton = s.buttons.joinToString(" e ")
+            if (s.buttons.isNotEmpty()) lastButton = s.buttons.joinToString(str(R.string.and_sep))
         }, onKey)
     }
     view.paint.color = scheme.onSurface.toArgb()
@@ -192,40 +194,40 @@ fun PenProbeScreen(store: SettingsStore, onProbe: (((KeyEvent) -> Unit)?) -> Uni
     Surface(Modifier.fillMaxSize(), color = scheme.background) {
         Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                ToolButton(StiloIcons.Back, "Chiudi la prova", onClick = onClose)
-                Text("Prova la penna", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
-                TextButton({ view.clear() }) { Text("Pulisci") }
+                ToolButton(StiloIcons.Back, str(R.string.close_test), onClick = onClose)
+                Text(str(R.string.test_pen), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
+                TextButton({ view.clear() }) { Text(str(R.string.clear)) }
             }
             Row(Modifier.weight(1f).padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Box(Modifier.weight(1f).clip(MaterialTheme.shapes.large).background(scheme.surface)) {
                     AndroidView({ view }, Modifier.fillMaxSize())
                     if (sample == null) {
                         Text(
-                            "Scrivi qui variando la pressione, poi premi i pulsanti della penna.",
+                            str(R.string.probe_hint),
                             Modifier.align(Alignment.Center).padding(24.dp), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant,
                         )
                     }
                 }
                 Column(Modifier.width(250.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     val s = sample
-                    Reading("Strumento", s?.tool?.let { if (s.hovering) "$it, sollevata" else it })
+                    Reading(str(R.string.probe_tool), s?.tool?.let { if (s.hovering) str(R.string.lifted, it) else it })
                     Column {
-                        Reading("Pressione", s?.let { "${(it.pressure * 100).roundToInt()}%" })
+                        Reading(str(R.string.probe_pressure), s?.let { "${(it.pressure * 100).roundToInt()}%" })
                         LinearProgressIndicator({ s?.pressure?.coerceIn(0f, 1f) ?: 0f }, Modifier.fillMaxWidth().padding(top = 6.dp))
                     }
-                    Reading("Campioni al secondo", s?.rate?.takeIf { it > 0 }?.toString())
-                    Reading("Inclinazione", if (s == null) null else s.tilt?.let { "$it°" } ?: "Non rilevata")
-                    Reading("Ultimo pulsante", lastButton)
-                    Reading("Ultimo tasto ricevuto", lastKey)
+                    Reading(str(R.string.probe_rate), s?.rate?.takeIf { it > 0 }?.toString())
+                    Reading(str(R.string.probe_tilt), if (s == null) null else s.tilt?.let { "$it°" } ?: str(R.string.not_detected))
+                    Reading(str(R.string.probe_last_button), lastButton)
+                    Reading(str(R.string.probe_last_key), lastKey)
                     val set = store.value
                     if (lastButton == null && lastKey == null && s != null) {
                         Text(
-                            "Se premi un pulsante e qui non compare nulla, il sistema lo tiene per sé.",
+                            str(R.string.probe_system_keeps),
                             style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
                         )
                     } else if (s != null && set.primaryButton != PenButtonAction.NONE) {
                         Text(
-                            "Principale: ${set.primaryButton.label.lowercase()}. Secondo: ${set.secondaryButton.label.lowercase()}.",
+                            str(R.string.probe_buttons_set, set.primaryButton.label.lowercase(), set.secondaryButton.label.lowercase()),
                             style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
                         )
                     }
@@ -239,6 +241,6 @@ fun PenProbeScreen(store: SettingsStore, onProbe: (((KeyEvent) -> Unit)?) -> Uni
 private fun Reading(label: String, value: String?) {
     Column {
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value ?: "In attesa", style = MaterialTheme.typography.titleMedium)
+        Text(value ?: str(R.string.waiting), style = MaterialTheme.typography.titleMedium)
     }
 }

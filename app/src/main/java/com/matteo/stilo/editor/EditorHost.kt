@@ -43,6 +43,7 @@ import com.matteo.stilo.data.SettingsStore
 import com.matteo.stilo.data.TextItem
 import com.matteo.stilo.data.Tool
 import com.matteo.stilo.data.newItemId
+import com.matteo.stilo.ink.HandSynth
 import com.matteo.stilo.ink.InkEngine
 import com.matteo.stilo.ink.PageRenderer
 import com.matteo.stilo.ink.ShapeOutline
@@ -53,6 +54,8 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 /** Appunti interni all'app: gli elementi copiati e la cartella da cui provengono le immagini. */
 object InkClipboard {
@@ -425,7 +428,7 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
             requestUnbufferedDispatch(ev)
             pen = when (tool) {
                 Tool.PEN -> Writing(ev, i, page, magFrame(page))
-                Tool.ERASER -> Erasing(page, x, y, magFrame(page))
+                Tool.ERASER -> Erasing(ev, i, page, magFrame(page))
                 else -> Idle
             }
             return
@@ -446,7 +449,7 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         requestUnbufferedDispatch(ev)
         pen = when (tool) {
             Tool.PEN -> Writing(ev, i, page)
-            Tool.ERASER -> Erasing(page, x, y)
+            Tool.ERASER -> Erasing(ev, i, page)
             Tool.LASSO -> Lasso(page, x, y)
             Tool.SHAPE -> DrawingShape(page, x, y)
             Tool.TEXT -> PlacingText(page, x, y, wasEditing)
@@ -644,18 +647,39 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         wet.removeFinishedStrokes(strokes.keys)
     }
 
+    /**
+     * Gomma. Con la penna e la pressione attiva il raggio segue quanto si preme: appena appoggiata
+     * cancella poco, premendo forte cancella un'area più larga.
+     */
     private inner class Erasing(
-        private val page: PageState, x: Float, y: Float, private val f: Frame = mainFrame(page),
+        ev: MotionEvent, i: Int, private val page: PageState, private val f: Frame = mainFrame(page),
     ) : PenAction {
         private val before = page.items
         private val settings = store.value
-        private val radiusPx = settings.eraserRadius * density
-        private var lx = f.px(x)
-        private var ly = f.py(y)
+        private val baseRadius = settings.eraserRadius * density
+        private val byPressure = settings.eraserPressure && ev.getToolType(i).let {
+            it == MotionEvent.TOOL_TYPE_STYLUS || it == MotionEvent.TOOL_TYPE_ERASER
+        }
+
+        /** Alcune penne senza sensore riportano sempre 0 o 1: finché non arriva un valore intermedio si ignora. */
+        private var analog = false
+        private var radiusPx = baseRadius
+        private var lx = f.px(ev.getX(i))
+        private var ly = f.py(ev.getY(i))
 
         init {
+            press(ev.getPressure(i), first = true)
             erase(lx, ly)
-            cursor(f.inPanel, x, y, radiusPx)
+            cursor(f.inPanel, ev.getX(i), ev.getY(i), radiusPx)
+        }
+
+        private fun press(p: Float, first: Boolean = false) {
+            if (!byPressure) return
+            if (p > 0.02f && p < 0.98f) analog = true
+            if (!analog) return
+            val target = baseRadius * Geometry.eraserPressureFactor(p)
+            // Leggero smorzamento: il bordo della gomma non deve tremare.
+            radiusPx = if (first) target else radiusPx + (target - radiusPx) * 0.35f
         }
 
         private fun erase(x: Float, y: Float) {
@@ -686,7 +710,10 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         }
 
         override fun move(ev: MotionEvent, index: Int) {
-            samples(ev, index) { x, y, _, _ -> erase(f.px(x), f.py(y)) }
+            samples(ev, index) { x, y, _, p ->
+                press(p)
+                erase(f.px(x), f.py(y))
+            }
             cursor(f.inPanel, ev.getX(index), ev.getY(index), radiusPx)
         }
 
@@ -727,12 +754,11 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
                 return
             }
             val area = poly.toFloatArray()
+            val box = RectF(area[0], area[1], area[0], area[1])
+            for (k in area.indices step 2) box.union(area[k], area[k + 1])
             val found = page.items.filter { item ->
-                when (item) {
-                    is InkStroke -> {
-                        val inside = (0 until item.count).count { Geometry.contains(area, item.x(it), item.y(it)) }
-                        inside >= item.count * 0.65f && inside > 0
-                    }
+                RectF.intersects(box, item.bounds) && when (item) {
+                    is InkStroke -> Geometry.insideFraction(item, area) >= 0.6f
                     else -> Geometry.contains(area, item.bounds.centerX(), item.bounds.centerY())
                 }
             }
@@ -746,6 +772,10 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         val r = 8 * density / view.scale
         return page.items.lastOrNull { it is InkStroke && it.bounds.contains(x, y) && Geometry.touches(it, x, y, x, y, r) }
             ?: page.items.lastOrNull { it !is InkStroke && it.bounds.contains(x, y) }
+            // Una forma chiusa (rettangolo, cerchio…) si prende anche toccandola dentro, non solo sul bordo.
+            ?: page.items.lastOrNull {
+                it is InkStroke && it.shape && it.closed && it.bounds.contains(x, y) && Geometry.contains(Geometry.outline(it), x, y)
+            }
     }
 
     private var dragging: DragSelection? = null
@@ -889,6 +919,10 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
     private var gestureTime = 0L
     private var gestureMoved = false
     private var gestureMax = 0
+    /** Nel gesto c'è un palmo: non sposta la pagina e non conta come tocco (né per annullare). */
+    private var gesturePalm = false
+    /** Il secondo dito è arrivato tardi: non è un tocco a due dita voluto, è una mano che si appoggia. */
+    private var gestureStaggered = false
     private var zoomUnlocked = false
     private var spanStart = 0f
     private val downPoint = PointF()
@@ -928,7 +962,12 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
             return
         }
         beginFinger(id, p, now)
+        if (palmLike(ev, i)) gesturePalm = true
     }
+
+    /** Un appoggio troppo grande per un polpastrello, o che Android segnala già come palmo. */
+    private fun palmLike(ev: MotionEvent, i: Int) = store.value.palmGuard &&
+        (ev.getToolType(i) == TOOL_TYPE_PALM || ev.getSize(i) >= PALM_SIZE)
 
     private fun beginFinger(id: Int, p: PointF, now: Long) {
         if (fingers.isEmpty()) {
@@ -937,11 +976,14 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
             gestureTime = now
             gestureMoved = false
             gestureMax = 0
+            gesturePalm = false
+            gestureStaggered = false
             zoomUnlocked = false
             downPoint.set(p)
             velocity = VelocityTracker.obtain()
         }
         fingers[id] = p
+        if (fingers.size == 2 && now - gestureTime > STAGGER_MS) gestureStaggered = true
         gestureMax = max(gestureMax, fingers.size)
         spanStart = span()
     }
@@ -959,6 +1001,16 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
 
     private fun fingersMove(ev: MotionEvent) {
         if (fingers.isEmpty()) return
+        if (!gesturePalm) for (id in fingers.keys) {
+            val i = ev.findPointerIndex(id)
+            if (i >= 0 && palmLike(ev, i)) {
+                gesturePalm = true
+                view.settle()
+                break
+            }
+        }
+        // Il palmo che si appoggia non deve far scorrere la pagina.
+        if (gesturePalm) return
         velocity?.addMovement(ev)
         val c0 = centroid()
         val s0 = span()
@@ -986,17 +1038,26 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
     private fun fingerUp(ev: MotionEvent, i: Int, canceled: Boolean) {
         val id = ev.getPointerId(i)
         if (fingers.remove(id) == null) return
+        if (canceled) gesturePalm = true
         spanStart = span()
         if (fingers.isNotEmpty()) return
         val quick = SystemClock.uptimeMillis() - gestureTime < 300
         val v = velocity
         velocity = null
+        if (gesturePalm) {
+            v?.recycle()
+            view.settle()
+            return
+        }
         if (!gestureMoved) {
             v?.recycle()
+            // Annulla e ripeti con più dita solo se le dita arrivano insieme e la penna è ferma da un po'.
+            val fingersTap = store.value.fingerTapUndo && !gestureStaggered &&
+                SystemClock.uptimeMillis() - lastPenTime > PEN_IDLE_MS
             if (!canceled && quick) when (gestureMax) {
                 1 -> tap(ev.getX(i), ev.getY(i))
-                2 -> undo()
-                3 -> redo()
+                2 -> if (fingersTap) undo()
+                3 -> if (fingersTap) redo()
             }
             view.settle()
             return
@@ -1035,7 +1096,9 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
                 view.settle()
                 return
             }
-            val free = view.setOffset(scroller.currX.toFloat(), scroller.currY.toFloat())
+            val dx = scroller.currX - flingX
+            flingX = scroller.currX
+            val free = view.setOffset(view.tx + dx, scroller.currY.toFloat(), soft = true)
             if (free) postOnAnimation(this) else {
                 scroller.forceFinished(true)
                 view.settle()
@@ -1046,9 +1109,12 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
     private fun fling(vx: Float, vy: Float) {
         // Scorrimento quasi verticale: si evita la deriva laterale.
         val h = if (abs(vx) < abs(vy) * 0.5f) 0 else vx.toInt()
+        flingX = view.tx.toInt()
         scroller.fling(view.tx.toInt(), view.ty.toInt(), h, vy.toInt(), -BIG, BIG, -BIG, BIG)
         postOnAnimation(flingStep)
     }
+
+    private var flingX = 0
 
     private fun stopFling() {
         if (!scroller.isFinished) scroller.forceFinished(true)
@@ -1121,6 +1187,11 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
     override fun dispatchHoverEvent(ev: MotionEvent): Boolean {
         if (!isPen(ev.getToolType(0)) || ev.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) return super.dispatchHoverEvent(ev)
         lastPenTime = SystemClock.uptimeMillis()
+        // La penna si avvicina mentre qualcosa tocca lo schermo: è la mano che scrive, non un gesto.
+        if (store.value.palmGuard && fingers.isNotEmpty()) {
+            gesturePalm = true
+            dropFingers()
+        }
         if (ev.actionMasked == MotionEvent.ACTION_HOVER_EXIT) {
             hideCursors()
             return true
@@ -1368,6 +1439,41 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         select(page, listOf(item))
     }
 
+    // ---- Calligrafia ----
+
+    /** Penna con cui scrivere il testo a mano: quella attiva, ma non l'evidenziatore. */
+    private fun handPen(): PenKind = store.value.pen.takeIf { it != PenKind.HIGHLIGHTER } ?: PenKind.FOUNTAIN
+
+    /** Dove scrivere con la calligrafia sulla pagina corrente, nella parte inquadrata; null se non è pronta. */
+    fun handLayout(cap: Float): HandSynth.Layout? {
+        val page = doc.pages.getOrNull(doc.currentPage)?.takeIf { it.loaded } ?: return null
+        if (view.scale == 0f || width == 0) return null
+        val template = page.meta.template.takeIf { page.meta.pdfAsset == null }
+        return HandSynth.place(
+            template, page.width, page.height,
+            max(0f, px(page, 0f)), max(0f, py(page, 0f)), min(page.width, px(page, width.toFloat())), cap,
+        )
+    }
+
+    /** Trasforma i tratti generati in inchiostro della penna attiva. */
+    fun handInk(points: List<FloatArray>): List<InkStroke> {
+        val kind = handPen()
+        val p = store.value.preset(kind)
+        val color = effectiveColor(kind, p.color)
+        return points.map { InkStroke(newItemId(), kind, color, p.width, p.sensitivity, p.smoothing, 0f, it) }
+    }
+
+    /** Aggiunge la scrittura generata alla pagina corrente e la seleziona, pronta da spostare. */
+    fun insertInk(items: List<InkStroke>) {
+        if (items.isEmpty()) return
+        val page = doc.pages.getOrNull(doc.currentPage)?.takeIf { it.loaded } ?: return
+        finishText()
+        clearSelection()
+        doc.append(page, items)
+        store.update { it.copy(tool = Tool.LASSO) }
+        select(page, items)
+    }
+
     // ---- Testo ----
 
     private var editor: EditText? = null
@@ -1405,7 +1511,7 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
             setLineSpacing(0f, 1.15f)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
-            hint = "Scrivi qui"
+            hint = str(R.string.text_hint)
             setText(hit?.text.orEmpty())
             setSelection(text.length)
         }
@@ -1491,6 +1597,14 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
     companion object {
         private const val HOLD_MS = 520L
         private const val PALM_MS = 450L
+        /** Annulla e ripeti con le dita solo dopo questo tempo senza penna. */
+        private const val PEN_IDLE_MS = 700L
+        /** Oltre questo intervallo tra il primo e il secondo dito non è un tocco a due dita. */
+        private const val STAGGER_MS = 150L
+        /** Dimensione normalizzata dell'appoggio (0–1) oltre la quale non è un polpastrello. */
+        private const val PALM_SIZE = 0.5f
+        /** Il tipo "palmo" che alcuni schermi segnalano; Android non lo rende pubblico nell'SDK. */
+        private const val TOOL_TYPE_PALM = 5
         private const val BIG = 10_000_000
 
         /**

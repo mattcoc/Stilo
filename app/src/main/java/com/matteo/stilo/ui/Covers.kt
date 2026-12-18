@@ -40,19 +40,21 @@ import androidx.compose.ui.unit.dp
 import com.matteo.stilo.data.Cover
 import com.matteo.stilo.data.CoverPattern
 import com.matteo.stilo.data.PageMeta
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 /** Tele da copertina. L'indice è salvato nei quaderni: aggiungere solo in coda. */
 val Cloths = listOf(
-    "Blu inchiostro" to Color(0xFF2C47B8),
-    "Verde acqua" to Color(0xFF1F7A74),
-    "Verde bosco" to Color(0xFF2F6B4A),
-    "Ocra" to Color(0xFFCB8C1C),
-    "Terracotta" to Color(0xFFC1553B),
-    "Ardesia" to Color(0xFF3F4A60),
-    "Bordeaux" to Color(0xFF8C2F45),
-    "Prugna" to Color(0xFF6C4590),
-    "Rosa antico" to Color(0xFFD58CA0),
-    "Sabbia" to Color(0xFFC9B68F),
+    R.string.cloth_ink to Color(0xFF2C47B8),
+    R.string.cloth_teal to Color(0xFF1F7A74),
+    R.string.cloth_forest to Color(0xFF2F6B4A),
+    R.string.cloth_ochre to Color(0xFFCB8C1C),
+    R.string.cloth_terracotta to Color(0xFFC1553B),
+    R.string.cloth_slate to Color(0xFF3F4A60),
+    R.string.cloth_bordeaux to Color(0xFF8C2F45),
+    R.string.cloth_plum to Color(0xFF6C4590),
+    R.string.cloth_rose to Color(0xFFD58CA0),
+    R.string.cloth_sand to Color(0xFFC9B68F),
 )
 
 fun cloth(index: Int) = Cloths[index.mod(Cloths.size)].second
@@ -174,12 +176,12 @@ private fun DrawScope.pattern(p: CoverPattern, color: Color) {
 
 val CoverPattern.label: String
     get() = when (this) {
-        CoverPattern.PLAIN -> "Tinta unita"
-        CoverPattern.BAND -> "Fascia"
-        CoverPattern.STRIPES -> "Righe"
-        CoverPattern.GRID -> "Quadretti"
-        CoverPattern.DOTS -> "Pois"
-        CoverPattern.PREVIEW -> "Prima pagina"
+        CoverPattern.PLAIN -> str(R.string.pattern_solid)
+        CoverPattern.BAND -> str(R.string.pattern_band)
+        CoverPattern.STRIPES -> str(R.string.pattern_lines)
+        CoverPattern.GRID -> str(R.string.pattern_grid)
+        CoverPattern.DOTS -> str(R.string.pattern_dots)
+        CoverPattern.PREVIEW -> str(R.string.pattern_preview)
     }
 
 /** Striscia colorata usata per le cartelle nella barra laterale. */

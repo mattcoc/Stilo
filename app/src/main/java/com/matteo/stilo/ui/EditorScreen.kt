@@ -102,6 +102,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.min
 import kotlin.math.roundToInt
+import com.matteo.stilo.R
+import com.matteo.stilo.str
+import com.matteo.stilo.plural
 
 @Composable
 fun EditorScreen(
@@ -112,6 +115,7 @@ fun EditorScreen(
     onCloseTab: (String) -> Unit,
     onHost: (new: EditorHost?, old: EditorHost?) -> Unit,
     onSettings: () -> Unit,
+    onTeach: () -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -143,6 +147,7 @@ fun EditorScreen(
     var busy by remember { mutableStateOf<String?>(null) }
     var paperFor by remember { mutableStateOf<PageState?>(null) }
     var renaming by remember { mutableStateOf(false) }
+    var handwriting by remember { mutableStateOf(false) }
 
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -208,32 +213,32 @@ fun EditorScreen(
         val page = doc.removePage(index) ?: return
         scope.launch {
             snack.currentSnackbarData?.dismiss()
-            val r = snack.showSnackbar("Pagina ${index + 1} eliminata", "Annulla", duration = SnackbarDuration.Long)
+            val r = snack.showSnackbar(str(R.string.page_deleted, index + 1), str(R.string.undo), duration = SnackbarDuration.Long)
             if (r == SnackbarResult.ActionPerformed) doc.restorePage(index, page)
         }
     }
 
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-        if (uri != null) work("Inserisco l'immagine…", "Non riesco a leggere questa immagine.") {
+        if (uri != null) work(str(R.string.inserting_image), str(R.string.image_read_failed)) {
             val (asset, w, h) = app.repo.importImage(uri, id)
             host.placeImage(asset, w, h)
         }
     }
     val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) work("Importo il PDF…", "Non riesco ad aprire questo PDF. Potrebbe essere protetto o danneggiato.") {
+        if (uri != null) work(str(R.string.importing_pdf), str(R.string.pdf_open_failed)) {
             val at = doc.currentPage
             val pages = app.repo.importPdfPages(uri, id)
             doc.insertPages(at, pages)
             host.view.goTo(at + 1)
-            message(if (pages.size == 1) "Inserita 1 pagina" else "Inserite ${pages.size} pagine")
+            message(plural(R.plurals.pages_inserted, pages.size, pages.size))
         }
     }
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null) work("Creo il PDF…", "Non sono riuscito a salvare il PDF.") {
+        if (uri != null) work(str(R.string.making_pdf), str(R.string.pdf_save_failed)) {
             val out = withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt") }
                 ?: error("Destinazione non scrivibile")
             out.buffered().use { Exporter.pdf(doc, doc.pages.toList(), it) }
-            message("PDF salvato")
+            message(str(R.string.pdf_saved))
         }
     }
 
@@ -283,11 +288,12 @@ fun EditorScreen(
                         onInsertPdf = { pickPdf.launch(arrayOf("application/pdf")) },
                         onFocus = { panel = false; focus = true },
                         onSettings = onSettings,
-                        onSharePdf = { work("Creo il PDF…", "Non sono riuscito a creare il PDF.") { Exporter.sharePdf(context, doc) } },
+                        onHandwrite = { host.finishText(); handwriting = true },
+                        onSharePdf = { work(str(R.string.making_pdf), str(R.string.pdf_make_failed)) { Exporter.sharePdf(context, doc) } },
                         onSavePdf = { savePdf.launch("${Exporter.fileName(doc.title)}.pdf") },
                         onShareImage = {
                             doc.pages.getOrNull(doc.currentPage)?.let { page ->
-                                work("Creo l'immagine…", "Non sono riuscito a creare l'immagine.") {
+                                work(str(R.string.making_image), str(R.string.image_make_failed)) {
                                     Exporter.sharePageImage(context, doc, page)
                                 }
                             }
@@ -328,7 +334,7 @@ fun EditorScreen(
                     color = scheme.error, contentColor = scheme.onError,
                 ) {
                     Text(
-                        "Questa pagina non si legge: il file è danneggiato. Non verrà sovrascritta.",
+                        str(R.string.page_damaged),
                         Modifier.padding(horizontal = 18.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -339,7 +345,7 @@ fun EditorScreen(
                     Modifier.align(Alignment.TopEnd).padding(14.dp), shape = CircleShape,
                     color = scheme.surface.copy(alpha = 0.85f), shadowElevation = 2.dp,
                 ) {
-                    ToolButton(StiloIcons.Close, "Esci dallo schermo intero") { focus = false }
+                    ToolButton(StiloIcons.Close, str(R.string.exit_fullscreen)) { focus = false }
                 }
             }
 
@@ -359,7 +365,7 @@ fun EditorScreen(
     }
 
     if (renaming) {
-        TextPrompt("Rinomina quaderno", "Titolo", doc.title, "Rinomina", { renaming = false }) {
+        TextPrompt(str(R.string.rename_notebook), str(R.string.title), doc.title, str(R.string.rename), { renaming = false }) {
             doc.rename(it)
             renaming = false
         }
@@ -370,6 +376,9 @@ fun EditorScreen(
             app.settings.update { it.copy(lastTemplate = template, lastTone = tone) }
             paperFor = null
         }
+    }
+    if (handwriting) {
+        HandWriteDialog(app, host, onTeach = { handwriting = false; onTeach() }, onDismiss = { handwriting = false })
     }
     busy?.let { BusyOverlay(it) }
 }
@@ -388,6 +397,7 @@ private fun TopBar(
     onInsertPdf: () -> Unit,
     onFocus: () -> Unit,
     onSettings: () -> Unit,
+    onHandwrite: () -> Unit,
     onSharePdf: () -> Unit,
     onSavePdf: () -> Unit,
     onShareImage: () -> Unit,
@@ -396,43 +406,44 @@ private fun TopBar(
     var more by remember { mutableStateOf(false) }
     val page = doc.pages.getOrNull(doc.currentPage)
     Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        ToolButton(StiloIcons.Back, "Torna ai quaderni", onClick = onBack)
-        ToolButton(StiloIcons.Pages, "Pagine", selected = panel, onClick = onPanel)
+        ToolButton(StiloIcons.Back, str(R.string.back_to_notebooks), onClick = onBack)
+        ToolButton(StiloIcons.Pages, str(R.string.pages_title), selected = panel, onClick = onPanel)
         Box(Modifier.weight(1f)) {
             Text(
                 doc.title,
-                Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Rinomina", onClick = onRename)
+                Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = str(R.string.rename), onClick = onRename)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        ToolButton(StiloIcons.Search, "Cerca nel quaderno", selected = searching, onClick = onSearch)
-        ToolButton(StiloIcons.Magnifier, "Lente per scrivere in grande", selected = host.magnifierOn) { host.toggleMagnifier() }
+        ToolButton(StiloIcons.Search, str(R.string.search_notebook), selected = searching, onClick = onSearch)
+        ToolButton(StiloIcons.Magnifier, str(R.string.magnifier_desc), selected = host.magnifierOn) { host.toggleMagnifier() }
         VerticalRule()
-        ToolButton(StiloIcons.Undo, "Annulla", enabled = doc.canUndo) { host.undo() }
-        ToolButton(StiloIcons.Redo, "Ripeti", enabled = doc.canRedo) { host.redo() }
+        ToolButton(StiloIcons.Undo, str(R.string.undo), enabled = doc.canUndo) { host.undo() }
+        ToolButton(StiloIcons.Redo, str(R.string.redo), enabled = doc.canRedo) { host.redo() }
         VerticalRule()
-        ToolButton(StiloIcons.AddPage, "Aggiungi una pagina dopo questa") { host.view.goTo(doc.addPage(doc.currentPage)) }
+        ToolButton(StiloIcons.AddPage, str(R.string.add_page_after)) { host.view.goTo(doc.addPage(doc.currentPage)) }
         ToolButton(
             if (page?.meta?.bookmarked == true) StiloIcons.BookmarkFilled else StiloIcons.Bookmark,
-            if (page?.meta?.bookmarked == true) "Togli segnalibro" else "Metti segnalibro",
+            if (page?.meta?.bookmarked == true) str(R.string.remove_bookmark) else str(R.string.add_bookmark),
             tint = if (page?.meta?.bookmarked == true) LocalExtras.current.marker else null,
         ) { page?.let(doc::toggleBookmark) }
         Box {
-            ToolButton(StiloIcons.Share, "Esporta") { share = true }
+            ToolButton(StiloIcons.Share, str(R.string.export)) { share = true }
             Menu(share, { share = false }) {
-                MenuItem("Condividi come PDF", StiloIcons.PdfFile) { share = false; onSharePdf() }
-                MenuItem("Salva PDF sul tablet", StiloIcons.Backup) { share = false; onSavePdf() }
-                MenuItem("Condividi questa pagina", StiloIcons.Image) { share = false; onShareImage() }
+                MenuItem(str(R.string.share_pdf), StiloIcons.PdfFile) { share = false; onSharePdf() }
+                MenuItem(str(R.string.save_pdf), StiloIcons.Backup) { share = false; onSavePdf() }
+                MenuItem(str(R.string.share_page), StiloIcons.Image) { share = false; onShareImage() }
             }
         }
         Box {
-            ToolButton(StiloIcons.More, "Altro") { more = true }
+            ToolButton(StiloIcons.More, str(R.string.more)) { more = true }
             Menu(more, { more = false }) {
-                MenuItem("Cambia carta", StiloIcons.Paper, enabled = page?.meta?.pdfAsset == null) { more = false; onPaper() }
-                MenuItem("Inserisci pagine da un PDF", StiloIcons.PdfFile) { more = false; onInsertPdf() }
-                MenuItem("Schermo intero", StiloIcons.Expand) { more = false; onFocus() }
-                MenuItem("Impostazioni", StiloIcons.Gear) { more = false; onSettings() }
+                MenuItem(str(R.string.change_paper), StiloIcons.Paper, enabled = page?.meta?.pdfAsset == null) { more = false; onPaper() }
+                MenuItem(str(R.string.insert_pdf_pages), StiloIcons.PdfFile) { more = false; onInsertPdf() }
+                MenuItem(str(R.string.hand_write_menu), StiloIcons.Handwriting) { more = false; onHandwrite() }
+                MenuItem(str(R.string.fullscreen), StiloIcons.Expand) { more = false; onFocus() }
+                MenuItem(str(R.string.settings), StiloIcons.Gear) { more = false; onSettings() }
             }
         }
     }
@@ -458,7 +469,7 @@ private fun TabStrip(
             Row(
                 Modifier.height(38.dp).widthIn(max = 240.dp).clip(MaterialTheme.shapes.small)
                     .background(if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh)
-                    .clickable(enabled = !selected, onClickLabel = "Apri") { onTab(tabId) }
+                    .clickable(enabled = !selected, onClickLabel = str(R.string.open)) { onTab(tabId) }
                     .padding(start = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -468,21 +479,21 @@ private fun TabStrip(
                     color = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                 )
                 Box(
-                    Modifier.size(38.dp).clip(CircleShape).clickable(onClickLabel = "Chiudi la scheda") { onCloseTab(tabId) },
+                    Modifier.size(38.dp).clip(CircleShape).clickable(onClickLabel = str(R.string.close_tab)) { onCloseTab(tabId) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        StiloIcons.Close, "Chiudi la scheda $title", Modifier.size(15.dp),
+                        StiloIcons.Close, str(R.string.close_tab_x, title), Modifier.size(15.dp),
                         tint = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                     )
                 }
             }
         }
         Box(
-            Modifier.size(38.dp).clip(CircleShape).clickable(onClickLabel = "Apri un altro quaderno", onClick = onNew),
+            Modifier.size(38.dp).clip(CircleShape).clickable(onClickLabel = str(R.string.open_other), onClick = onNew),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(StiloIcons.Plus, "Apri un altro quaderno", Modifier.size(19.dp), tint = scheme.onSurfaceVariant)
+            Icon(StiloIcons.Plus, str(R.string.open_other), Modifier.size(19.dp), tint = scheme.onSurfaceVariant)
         }
     }
 }
@@ -512,7 +523,7 @@ private fun SearchBar(
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onNext() }),
-            modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Cerca nel quaderno" },
+            modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = str(R.string.search_notebook) },
             decorationBox = { field ->
                 Row(
                     Modifier.height(42.dp).clip(CircleShape).background(scheme.surfaceContainerHigh).padding(horizontal = 14.dp),
@@ -522,7 +533,7 @@ private fun SearchBar(
                     Box(Modifier.weight(1f).padding(start = 10.dp), contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) {
                             Text(
-                                "Cerca nel testo dei PDF e nei riquadri di testo", maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                str(R.string.search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant,
                             )
                         }
@@ -533,17 +544,17 @@ private fun SearchBar(
         )
         val status = when {
             query.trim().length < 2 -> ""
-            !done -> "Cerco…"
-            count == 0 -> "Nessun risultato"
-            else -> "${index + 1} di $count"
+            !done -> str(R.string.searching)
+            count == 0 -> str(R.string.no_results)
+            else -> str(R.string.result_n_of, index + 1, count)
         }
         Text(
             status, Modifier.widthIn(min = 96.dp).padding(horizontal = 8.dp),
             style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, maxLines = 1,
         )
-        ToolButton(StiloIcons.ArrowUp, "Risultato precedente", enabled = count > 1, onClick = onPrev)
-        ToolButton(StiloIcons.ArrowDown, "Risultato successivo", enabled = count > 1, onClick = onNext)
-        ToolButton(StiloIcons.Close, "Chiudi la ricerca", onClick = onClose)
+        ToolButton(StiloIcons.ArrowUp, str(R.string.previous_result), enabled = count > 1, onClick = onPrev)
+        ToolButton(StiloIcons.ArrowDown, str(R.string.next_result), enabled = count > 1, onClick = onNext)
+        ToolButton(StiloIcons.Close, str(R.string.close_search), onClick = onClose)
     }
 }
 
@@ -553,17 +564,17 @@ private fun MagnifierBar(host: EditorHost, modifier: Modifier) {
     Row(modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(StiloIcons.Magnifier, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
         Text(
-            "Lente", Modifier.padding(start = 8.dp).weight(1f),
+            str(R.string.magnifier), Modifier.padding(start = 8.dp).weight(1f),
             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        ToolButton(StiloIcons.ArrowLeft, "Sposta la lente indietro") { host.magBack() }
-        ToolButton(StiloIcons.NewLine, "A capo") { host.magNewLine() }
-        ToolButton(StiloIcons.ArrowRight, "Sposta la lente avanti") { host.magForward() }
+        ToolButton(StiloIcons.ArrowLeft, str(R.string.magnifier_back)) { host.magBack() }
+        ToolButton(StiloIcons.NewLine, str(R.string.new_line)) { host.magNewLine() }
+        ToolButton(StiloIcons.ArrowRight, str(R.string.magnifier_forward)) { host.magForward() }
         VerticalRule()
-        ToolButton(StiloIcons.Minus, "Ingrandisci meno") { host.magZoom(false) }
-        ToolButton(StiloIcons.Plus, "Ingrandisci di più") { host.magZoom(true) }
+        ToolButton(StiloIcons.Minus, str(R.string.zoom_less)) { host.magZoom(false) }
+        ToolButton(StiloIcons.Plus, str(R.string.zoom_more)) { host.magZoom(true) }
         VerticalRule()
-        ToolButton(StiloIcons.Close, "Chiudi la lente") { host.closeMagnifier() }
+        ToolButton(StiloIcons.Close, str(R.string.close_magnifier)) { host.closeMagnifier() }
         Box(Modifier.weight(1f))
     }
 }
@@ -579,7 +590,7 @@ private fun PageBadge(doc: NoteDocument, host: EditorHost, modifier: Modifier, o
         val zoom = if (host.zoomPercent == 100) "" else "   ${host.zoomPercent}%"
         Text(
             "${doc.currentPage + 1} / ${doc.pages.size}$zoom",
-            Modifier.clickable(onClickLabel = "Mostra le pagine", onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+            Modifier.clickable(onClickLabel = str(R.string.show_pages), onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
             style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant,
         )
     }
@@ -606,15 +617,15 @@ private fun SelectionBar(host: EditorHost, rect: RectF) {
         shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp,
     ) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            ToolButton(StiloIcons.Copy, "Copia") { host.copySelection(); host.clearSelection() }
-            ToolButton(StiloIcons.Duplicate, "Duplica") { host.duplicateSelection() }
+            ToolButton(StiloIcons.Copy, str(R.string.copy)) { host.copySelection(); host.clearSelection() }
+            ToolButton(StiloIcons.Duplicate, str(R.string.duplicate)) { host.duplicateSelection() }
             if (items.any { it !is ImageItem }) Box {
-                ToolButton(StiloIcons.Palette, "Cambia colore") { colors.toggle() }
+                ToolButton(StiloIcons.Palette, str(R.string.change_color)) { colors.toggle() }
                 Popover(colors, 290.dp) {
                     ColorPicker(Color(current ?: 0xFF171B2B.toInt())) { host.recolorSelection(it.toArgb()) }
                 }
             }
-            ToolButton(StiloIcons.Trash, "Elimina", tint = MaterialTheme.colorScheme.error) { host.deleteSelection() }
+            ToolButton(StiloIcons.Trash, str(R.string.delete), tint = MaterialTheme.colorScheme.error) { host.deleteSelection() }
         }
     }
 }
@@ -623,9 +634,9 @@ private fun SelectionBar(host: EditorHost, rect: RectF) {
 private fun PaperDialog(page: PageState, onDismiss: () -> Unit, onApply: (com.matteo.stilo.data.PaperTemplate, com.matteo.stilo.data.PaperTone, Boolean) -> Unit) {
     var template by remember { mutableStateOf(page.meta.template) }
     var tone by remember { mutableStateOf(page.meta.tone) }
-    StiloDialog("Cambia carta", onDismiss, 520.dp, actions = {
-        TextButton({ onApply(template, tone, true) }) { Text("Applica a tutte") }
-        Button({ onApply(template, tone, false) }) { Text("Solo questa pagina") }
+    StiloDialog(str(R.string.change_paper), onDismiss, 520.dp, actions = {
+        TextButton({ onApply(template, tone, true) }) { Text(str(R.string.apply_all)) }
+        Button({ onApply(template, tone, false) }) { Text(str(R.string.only_this_page)) }
     }) {
         PaperPicker(template, tone, page.width, page.height, { template = it }, { tone = it })
     }

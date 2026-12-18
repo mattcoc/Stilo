@@ -34,6 +34,8 @@ import com.matteo.stilo.BuildConfig
 import com.matteo.stilo.StiloApp
 import com.matteo.stilo.data.Updater
 import com.matteo.stilo.data.Updater.State
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 /** Il riquadro in basso nella libreria quando c'è una versione nuova, con l'avanzamento del download. */
 @Composable
@@ -71,7 +73,7 @@ fun UpdateSection(app: StiloApp) {
     val state by updater.state.collectAsState()
     val settings = app.settings.value
     val context = LocalContext.current
-    SwitchRow("Controlla gli aggiornamenti", settings.autoUpdates, "Una volta al giorno cerca una versione nuova di Stilo su GitHub") { on ->
+    SwitchRow(str(R.string.check_updates), settings.autoUpdates, str(R.string.check_updates_hint)) { on ->
         app.settings.update { it.copy(autoUpdates = on) }
     }
     Column(Modifier.padding(top = 6.dp)) {
@@ -80,8 +82,8 @@ fun UpdateSection(app: StiloApp) {
                 if (state is State.Failed && (state as State.Failed).release != null) UpdateContent(state, updater, context, banner = false)
                 else {
                     val line = when (val s = state) {
-                        State.Checking -> "Controllo…"
-                        State.UpToDate -> "Stilo è aggiornata: hai la versione più recente."
+                        State.Checking -> str(R.string.checking)
+                        State.UpToDate -> str(R.string.up_to_date)
                         is State.Failed -> s.message
                         else -> null
                     }
@@ -94,7 +96,7 @@ fun UpdateSection(app: StiloApp) {
                             )
                         }
                     }
-                    TextButton(updater::check, enabled = state != State.Checking) { Text("Cerca aggiornamenti") }
+                    TextButton(updater::check, enabled = state != State.Checking) { Text(str(R.string.look_for_updates)) }
                 }
             else -> UpdateContent(state, updater, context, banner = false)
         }
@@ -107,23 +109,23 @@ private fun UpdateContent(state: State, updater: Updater, context: Context, bann
     val detail: String?
     when (state) {
         is State.Available -> {
-            title = "È disponibile ${state.release.title}"
-            detail = "Hai la ${BuildConfig.VERSION_NAME}. Le tue note restano dove sono."
+            title = str(R.string.update_available, state.release.title)
+            detail = str(R.string.update_current, BuildConfig.VERSION_NAME)
         }
         is State.Downloading -> {
-            title = "Scarico ${state.release.title}…"
+            title = str(R.string.downloading_x, state.release.title)
             detail = null
         }
         is State.NeedsPermission -> {
-            title = "Consenti a Stilo di installare l'aggiornamento"
-            detail = "Android lo chiede la prima volta: attiva “Consenti da questa fonte” e torna qui."
+            title = str(R.string.allow_install)
+            detail = str(R.string.allow_install_hint)
         }
         is State.Installing -> {
-            title = "Installo ${state.release.title}…"
-            detail = "Stilo si chiuderà e si riaprirà aggiornata."
+            title = str(R.string.installing_x, state.release.title)
+            detail = str(R.string.will_restart)
         }
         is State.Failed -> {
-            title = "Aggiornamento non riuscito"
+            title = str(R.string.update_failed)
             detail = state.message
         }
         else -> return
@@ -146,13 +148,13 @@ private fun UpdateContent(state: State, updater: Updater, context: Context, bann
         ) {
             when (state) {
                 is State.Available -> {
-                    if (banner) TextButton({ updater.hideBanner(state.release.version) }) { Text("Più tardi") }
-                    Button(updater::update) { Text("Aggiorna") }
+                    if (banner) TextButton({ updater.hideBanner(state.release.version) }) { Text(str(R.string.later)) }
+                    Button(updater::update) { Text(str(R.string.update)) }
                 }
-                is State.NeedsPermission -> Button({ openInstallSettings(context) }) { Text("Consenti") }
+                is State.NeedsPermission -> Button({ openInstallSettings(context) }) { Text(str(R.string.allow)) }
                 is State.Failed -> {
-                    TextButton(updater::dismissFailure) { Text("Chiudi") }
-                    Button(updater::update) { Text("Riprova") }
+                    TextButton(updater::dismissFailure) { Text(str(R.string.close)) }
+                    Button(updater::update) { Text(str(R.string.retry)) }
                 }
                 else -> {}
             }

@@ -36,6 +36,8 @@ import com.matteo.stilo.data.ShapeKind
 import com.matteo.stilo.data.Tool
 import com.matteo.stilo.editor.EditorHost
 import com.matteo.stilo.editor.InkClipboard
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 private val TrayHeight = 64.dp
 
@@ -65,8 +67,8 @@ fun ToolTray(store: SettingsStore, host: EditorHost, onPickImage: () -> Unit) {
             Tool.ERASER -> EraserQuick(store)
             Tool.TEXT -> TextOptions(store, host)
             Tool.LASSO -> LassoOptions(host)
-            Tool.LASER -> Hint("Evidenzia mentre spieghi: il segno svanisce da solo.")
-            Tool.HAND -> Hint("La penna scorre la pagina senza scrivere.")
+            Tool.LASER -> Hint(str(R.string.laser_hint))
+            Tool.HAND -> Hint(str(R.string.hand_hint))
         }
     }
     val tools: @Composable () -> Unit = {
@@ -89,12 +91,12 @@ fun ToolTray(store: SettingsStore, host: EditorHost, onPickImage: () -> Unit) {
             Popover(eraserMenu) { EraserOptions(store) }
         }
         VerticalRule()
-        ToolButton(StiloIcons.Lasso, "Lazo", selected = s.tool == Tool.LASSO) { tool(Tool.LASSO) }
-        ToolButton(StiloIcons.Shapes, "Forme", selected = s.tool == Tool.SHAPE) { tool(Tool.SHAPE) }
-        ToolButton(StiloIcons.Text, "Testo", selected = s.tool == Tool.TEXT) { tool(Tool.TEXT) }
-        ToolButton(StiloIcons.Image, "Inserisci immagine") { onPickImage() }
-        ToolButton(StiloIcons.Laser, "Puntatore laser", selected = s.tool == Tool.LASER) { tool(Tool.LASER) }
-        ToolButton(StiloIcons.Hand, "Solo lettura", selected = s.tool == Tool.HAND) { tool(Tool.HAND) }
+        ToolButton(StiloIcons.Lasso, str(R.string.lasso), selected = s.tool == Tool.LASSO) { tool(Tool.LASSO) }
+        ToolButton(StiloIcons.Shapes, str(R.string.shapes), selected = s.tool == Tool.SHAPE) { tool(Tool.SHAPE) }
+        ToolButton(StiloIcons.Text, str(R.string.text), selected = s.tool == Tool.TEXT) { tool(Tool.TEXT) }
+        ToolButton(StiloIcons.Image, str(R.string.insert_image)) { onPickImage() }
+        ToolButton(StiloIcons.Laser, str(R.string.laser), selected = s.tool == Tool.LASER) { tool(Tool.LASER) }
+        ToolButton(StiloIcons.Hand, str(R.string.read_only), selected = s.tool == Tool.HAND) { tool(Tool.HAND) }
     }
 
     BoxWithConstraints(Modifier.fillMaxWidth().background(scheme.surface)) {
@@ -142,7 +144,7 @@ private fun InkOptions(kind: PenKind, store: SettingsStore) {
     Box {
         Row {
             preset.colors.forEachIndexed { i, c ->
-                Swatch(Color(c), i == preset.colorIndex, "Colore ${i + 1}", 24.dp) {
+                Swatch(Color(c), i == preset.colorIndex, str(R.string.color_n, i + 1), 24.dp) {
                     if (i == preset.colorIndex) editColor.toggle() else change { it.copy(colorIndex = i) }
                 }
             }
@@ -164,7 +166,7 @@ private fun InkOptions(kind: PenKind, store: SettingsStore) {
             }
         }
         Popover(editWidth) {
-            LabeledSlider("Spessore", preset.width, widthRange(kind), mm(preset.width)) { v ->
+            LabeledSlider(str(R.string.thickness), preset.width, widthRange(kind), mm(preset.width)) { v ->
                 change { p -> p.copy(widths = p.widths.mapIndexed { i, old -> if (i == p.widthIndex) v else old }) }
             }
         }
@@ -184,29 +186,29 @@ private fun PenOptions(kind: PenKind, store: SettingsStore) {
     val preset = store.value.preset(kind)
     fun change(f: (PenPreset) -> PenPreset) = store.update { it.withPreset(kind, f(it.preset(kind))) }
     Text(kind.label, Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium)
-    LabeledSlider("Spessore", preset.width, widthRange(kind), mm(preset.width)) { v ->
+    LabeledSlider(str(R.string.thickness), preset.width, widthRange(kind), mm(preset.width)) { v ->
         change { p -> p.copy(widths = p.widths.mapIndexed { i, old -> if (i == p.widthIndex) v else old }) }
     }
     if (kind != PenKind.HIGHLIGHTER) {
-        LabeledSlider("Sensibilità alla pressione", preset.sensitivity.toFloat(), 0f..10f, percent(preset.sensitivity), 9) { v ->
+        LabeledSlider(str(R.string.pressure), preset.sensitivity.toFloat(), 0f..10f, percent(preset.sensitivity), 9) { v ->
             change { it.copy(sensitivity = v.toInt()) }
         }
     }
-    LabeledSlider("Stabilizzazione", preset.smoothing.toFloat(), 0f..10f, percent(preset.smoothing), 9) { v ->
+    LabeledSlider(str(R.string.stabilization), preset.smoothing.toFloat(), 0f..10f, percent(preset.smoothing), 9) { v ->
         change { it.copy(smoothing = v.toInt()) }
     }
     if (kind == PenKind.HIGHLIGHTER) {
-        SwitchRow("Linea sempre dritta", store.value.straightHighlighter) { on -> store.update { it.copy(straightHighlighter = on) } }
-        SwitchRow("Aggancia al testo dei PDF", store.value.snapHighlighter, "Passando sopra le righe stampate, l'evidenziatore le copre in modo preciso") { on ->
+        SwitchRow(str(R.string.straight_highlighter), store.value.straightHighlighter) { on -> store.update { it.copy(straightHighlighter = on) } }
+        SwitchRow(str(R.string.snap_highlighter), store.value.snapHighlighter, str(R.string.snap_highlighter_hint)) { on ->
             store.update { it.copy(snapHighlighter = on) }
         }
     }
-    SwitchRow("Raddrizza tenendo fermo", store.value.holdToShape, "Fermati a fine tratto per ottenere linee e figure perfette") { on ->
+    SwitchRow(str(R.string.hold_to_shape), store.value.holdToShape, str(R.string.hold_to_shape_hint)) { on ->
         store.update { it.copy(holdToShape = on) }
     }
 }
 
-private fun percent(v: Int) = if (v == 0) "Spenta" else "${v * 10}%"
+private fun percent(v: Int) = if (v == 0) str(R.string.off) else "${v * 10}%"
 
 @Composable
 private fun EraserQuick(store: SettingsStore) {
@@ -229,12 +231,15 @@ private fun EraserQuick(store: SettingsStore) {
 @Composable
 private fun EraserOptions(store: SettingsStore) {
     val s = store.value
-    Text("Gomma", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium)
+    Text(str(R.string.eraser), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium)
     Segmented(EraserMode.entries, s.eraserMode, { it.label }, Modifier.fillMaxWidth()) { m -> store.update { it.copy(eraserMode = m) } }
-    SwitchRow("Solo evidenziatore", s.eraserHighlighterOnly, "Lascia intatta la scrittura") { on ->
+    SwitchRow(str(R.string.eraser_pressure), s.eraserPressure, str(R.string.eraser_pressure_hint)) { on ->
+        store.update { it.copy(eraserPressure = on) }
+    }
+    SwitchRow(str(R.string.highlighter_only), s.eraserHighlighterOnly, str(R.string.highlighter_only_hint)) { on ->
         store.update { it.copy(eraserHighlighterOnly = on) }
     }
-    SwitchRow("Torna alla penna", s.eraserReturns, "Dopo ogni cancellazione") { on -> store.update { it.copy(eraserReturns = on) } }
+    SwitchRow(str(R.string.back_to_pen), s.eraserReturns, str(R.string.back_to_pen_hint)) { on -> store.update { it.copy(eraserReturns = on) } }
 }
 
 @Composable
@@ -254,9 +259,9 @@ private fun ShapeOptions(store: SettingsStore) {
     val open = rememberPopover()
     val preset = s.preset(s.pen)
     Box {
-        Swatch(Color(preset.color), false, "Colore e spessore", 24.dp) { open.toggle() }
+        Swatch(Color(preset.color), false, str(R.string.color_thickness), 24.dp) { open.toggle() }
         Popover(open, 290.dp) {
-            LabeledSlider("Spessore", preset.width, widthRange(s.pen), mm(preset.width)) { v ->
+            LabeledSlider(str(R.string.thickness), preset.width, widthRange(s.pen), mm(preset.width)) { v ->
                 store.update { st ->
                     val p = st.preset(st.pen)
                     st.withPreset(st.pen, p.copy(widths = p.widths.mapIndexed { i, old -> if (i == p.widthIndex) v else old }))
@@ -264,7 +269,7 @@ private fun ShapeOptions(store: SettingsStore) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 preset.colors.forEachIndexed { i, c ->
-                    Swatch(Color(c), i == preset.colorIndex, "Colore ${i + 1}", 28.dp) {
+                    Swatch(Color(c), i == preset.colorIndex, str(R.string.color_n, i + 1), 28.dp) {
                         store.update { st -> st.withPreset(st.pen, st.preset(st.pen).copy(colorIndex = i)) }
                     }
                 }
@@ -281,12 +286,12 @@ private fun TextOptions(store: SettingsStore, host: EditorHost) {
         store.update(f)
         host.styleEditor()
     }
-    ToolButton(StiloIcons.Minus, "Testo più piccolo") { change { it.copy(textSize = (it.textSize - 2).coerceAtLeast(8f)) } }
+    ToolButton(StiloIcons.Minus, str(R.string.smaller_text)) { change { it.copy(textSize = (it.textSize - 2).coerceAtLeast(8f)) } }
     Text("${s.textSize.toInt()}", style = MaterialTheme.typography.titleSmall)
-    ToolButton(StiloIcons.Plus, "Testo più grande") { change { it.copy(textSize = (it.textSize + 2).coerceAtMost(72f)) } }
-    ToolButton(StiloIcons.Bold, "Grassetto", selected = s.textBold) { change { it.copy(textBold = !it.textBold) } }
+    ToolButton(StiloIcons.Plus, str(R.string.larger_text)) { change { it.copy(textSize = (it.textSize + 2).coerceAtMost(72f)) } }
+    ToolButton(StiloIcons.Bold, str(R.string.bold), selected = s.textBold) { change { it.copy(textBold = !it.textBold) } }
     Box {
-        Swatch(Color(s.textColor), false, "Colore del testo", 24.dp) { open.toggle() }
+        Swatch(Color(s.textColor), false, str(R.string.text_color), 24.dp) { open.toggle() }
         Popover(open, 290.dp) {
             ColorPicker(Color(s.textColor)) { c -> change { it.copy(textColor = c.toArgb()) } }
         }
@@ -296,6 +301,6 @@ private fun TextOptions(store: SettingsStore, host: EditorHost) {
 @Composable
 private fun LassoOptions(host: EditorHost) {
     val can = InkClipboard.items.isNotEmpty()
-    ToolButton(StiloIcons.Paste, "Incolla", enabled = can) { host.paste() }
-    Hint("Cerchia o tocca ciò che vuoi selezionare.")
+    ToolButton(StiloIcons.Paste, str(R.string.paste), enabled = can) { host.paste() }
+    Hint(str(R.string.lasso_hint))
 }

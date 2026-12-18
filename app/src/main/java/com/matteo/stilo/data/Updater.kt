@@ -24,6 +24,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 /**
  * Aggiornamenti dall'ultima release pubblicata su GitHub ([BuildConfig.UPDATE_REPO]): controlla se c'è
@@ -82,7 +84,7 @@ class Updater(private val context: Context, private val scope: CoroutineScope, p
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Controllo aggiornamenti non riuscito", e)
-                State.Failed("Non riesco a controllare gli aggiornamenti: sei connesso a internet?", null)
+                State.Failed(str(R.string.update_check_failed), null)
             }
         }
     }
@@ -107,7 +109,7 @@ class Updater(private val context: Context, private val scope: CoroutineScope, p
                 _state.value = if (e.upToDate) State.UpToDate else State.Failed(e.message.orEmpty(), release.takeIf { e.retry })
             } catch (e: Exception) {
                 Log.w(TAG, "Aggiornamento non riuscito", e)
-                _state.value = State.Failed("Il download si è interrotto. Controlla la connessione e riprova.", release)
+                _state.value = State.Failed(str(R.string.download_interrupted), release)
             }
         }
     }
@@ -143,7 +145,7 @@ class Updater(private val context: Context, private val scope: CoroutineScope, p
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.w(TAG, "Installazione non avviata", e)
-                _state.value = State.Failed("Android non ha accettato l'aggiornamento. Riprova tra poco.", release)
+                _state.value = State.Failed(str(R.string.install_refused), release)
             }
         }
     }
@@ -158,10 +160,10 @@ class Updater(private val context: Context, private val scope: CoroutineScope, p
                 Log.w(TAG, "Installazione non riuscita: $status $message")
                 _state.value = when (status) {
                     PackageInstaller.STATUS_FAILURE_ABORTED -> release?.let { State.Available(it) } ?: State.Idle
-                    PackageInstaller.STATUS_FAILURE_STORAGE -> State.Failed("Non c'è abbastanza spazio libero per l'aggiornamento.", release)
+                    PackageInstaller.STATUS_FAILURE_STORAGE -> State.Failed(str(R.string.install_no_space), release)
                     PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> State.Failed(SIGNED_ELSEWHERE, null)
-                    PackageInstaller.STATUS_FAILURE_BLOCKED -> State.Failed("Android ha bloccato l'installazione.", release)
-                    else -> State.Failed("L'installazione non è riuscita.", release)
+                    PackageInstaller.STATUS_FAILURE_BLOCKED -> State.Failed(str(R.string.install_blocked), release)
+                    else -> State.Failed(str(R.string.install_failed), release)
                 }
             }
         }
@@ -219,8 +221,8 @@ class Updater(private val context: Context, private val scope: CoroutineScope, p
     private fun verify(file: File) {
         val pm = context.packageManager
         val archive = pm.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNING_CERTIFICATES)
-            ?: throw Problem("Il file scaricato non è un'app valida.", retry = true)
-        if (archive.packageName != context.packageName) throw Problem("Il file scaricato non è Stilo.")
+            ?: throw Problem(str(R.string.apk_invalid), retry = true)
+        if (archive.packageName != context.packageName) throw Problem(str(R.string.apk_not_stilo))
         val installed = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
         if (archive.longVersionCode <= installed.longVersionCode) throw Problem("", upToDate = true)
         // Se Android non dà la firma dell'APK decide l'installatore, che la controlla comunque.
@@ -267,9 +269,7 @@ class Updater(private val context: Context, private val scope: CoroutineScope, p
         private const val TAG = "Stilo"
         private const val LAST_CHECK = "ultimo-controllo"
         private const val DAY = 20L * 60 * 60 * 1000
-        private const val SIGNED_ELSEWHERE =
-            "Questa versione è firmata con una chiave diversa da quella installata, quindi non può aggiornarla. " +
-                "Per passarci fai un backup, disinstalla Stilo e installa l'APK dalla pagina della release."
+        private val SIGNED_ELSEWHERE get() = str(R.string.update_signed_elsewhere)
     }
 }
 

@@ -29,6 +29,8 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 /** Immagini e PDF allegati a un quaderno. Utilizzabile da più thread. */
 class AssetStore(val dir: File) {
@@ -257,7 +259,9 @@ class PageRenderer(private val assets: AssetStore, private val forPdf: Boolean =
     }
 
     private fun week(c: Canvas, meta: PageMeta) {
-        val days = listOf("Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica", "Note")
+        val days = java.time.DayOfWeek.entries.map { d ->
+            d.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault()).replaceFirstChar { it.titlecase() }
+        } + str(R.string.week_notes)
         val cols = if (meta.width > meta.height) 4 else 2
         val rows = 8 / cols
         val m = 10f * MM

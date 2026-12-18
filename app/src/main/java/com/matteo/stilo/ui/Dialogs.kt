@@ -1,6 +1,7 @@
 package com.matteo.stilo.ui
 
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
@@ -42,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
@@ -65,6 +67,9 @@ import com.matteo.stilo.data.PenButtonAction
 import com.matteo.stilo.data.ThemeMode
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import com.matteo.stilo.R
+import com.matteo.stilo.str
+import com.matteo.stilo.plural
 
 /** Finestra di dialogo larga quanto serve, con contenuto scorrevole e azioni sempre visibili. */
 @Composable
@@ -79,7 +84,7 @@ fun StiloDialog(
             Column {
                 Row(Modifier.padding(start = 26.dp, end = 14.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    ToolButton(StiloIcons.Close, "Chiudi", onClick = onDismiss)
+                    ToolButton(StiloIcons.Close, str(R.string.close), onClick = onDismiss)
                 }
                 Column(
                     Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 26.dp, vertical = 10.dp),
@@ -99,7 +104,7 @@ fun StiloDialog(
 @Composable
 private fun CoverPicker(cover: Cover, onChange: (Cover) -> Unit, withPreview: Boolean) {
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp), maxItemsInEachRow = 10) {
-        Cloths.forEachIndexed { i, (name, c) -> Swatch(c, i == cover.color, name, 28.dp) { onChange(cover.copy(color = i)) } }
+        Cloths.forEachIndexed { i, (name, c) -> Swatch(c, i == cover.color, str(name), 28.dp) { onChange(cover.copy(color = i)) } }
     }
     Spacer(Modifier.height(8.dp))
     FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
@@ -130,28 +135,28 @@ fun NotebookDialog(app: StiloApp, onDismiss: () -> Unit, onCreate: (String, Cove
     var template by remember { mutableStateOf(s.lastTemplate) }
     var tone by remember { mutableStateOf(s.lastTone) }
     var format by remember { mutableStateOf(s.lastFormat) }
-    val name = title.trim().ifEmpty { "Quaderno ${LocalDate.now().dayOfMonth}/${LocalDate.now().monthValue}" }
+    val name = title.trim().ifEmpty { str(R.string.default_notebook_title, LocalDate.now().dayOfMonth, LocalDate.now().monthValue) }
 
-    StiloDialog("Nuovo quaderno", onDismiss, 800.dp, actions = {
-        TextButton(onDismiss) { Text("Annulla") }
-        Button({ onCreate(name, cover, template, tone, format) }) { Text("Crea quaderno") }
+    StiloDialog(str(R.string.new_notebook), onDismiss, 800.dp, actions = {
+        TextButton(onDismiss) { Text(str(R.string.cancel)) }
+        Button({ onCreate(name, cover, template, tone, format) }) { Text(str(R.string.create_notebook)) }
     }) {
         BoxWithConstraints {
             val wide = maxWidth > 620.dp
             val left: @Composable () -> Unit = {
                 OutlinedTextField(
-                    title, { title = it }, label = { Text("Titolo") }, placeholder = { Text(name) }, singleLine = true,
+                    title, { title = it }, label = { Text(str(R.string.title)) }, placeholder = { Text(name) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 )
                 Spacer(Modifier.height(18.dp))
-                SectionLabel("Copertina")
+                SectionLabel(str(R.string.cover))
                 CoverPicker(cover, { cover = it }, withPreview = true)
                 Spacer(Modifier.height(18.dp))
-                SectionLabel("Formato")
+                SectionLabel(str(R.string.format))
                 Segmented(PageFormat.entries, format, { it.label }, Modifier.fillMaxWidth()) { format = it }
                 Spacer(Modifier.height(18.dp))
-                SectionLabel("Carta")
+                SectionLabel(str(R.string.paper))
                 PaperPicker(template, tone, format.w, format.h, { template = it }, { tone = it })
             }
             val sample = PageMeta("", format.w, format.h, template, tone)
@@ -170,9 +175,9 @@ fun NotebookDialog(app: StiloApp, onDismiss: () -> Unit, onCreate: (String, Cove
 @Composable
 fun CoverDialog(n: NotebookMeta, onDismiss: () -> Unit, onApply: (Cover) -> Unit) {
     var cover by remember { mutableStateOf(n.cover) }
-    StiloDialog("Cambia copertina", onDismiss, 640.dp, actions = {
-        TextButton(onDismiss) { Text("Annulla") }
-        Button({ onApply(cover) }) { Text("Applica") }
+    StiloDialog(str(R.string.change_cover), onDismiss, 640.dp, actions = {
+        TextButton(onDismiss) { Text(str(R.string.cancel)) }
+        Button({ onApply(cover) }) { Text(str(R.string.apply)) }
     }) {
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             NotebookCover(cover, n.title, null, n.pages.firstOrNull(), Modifier.width(150.dp), 8.dp)
@@ -187,34 +192,34 @@ fun FolderDialog(folder: Folder, isNew: Boolean, parentName: String?, onDismiss:
     var color by remember { mutableIntStateOf(folder.color.mod(Cloths.size)) }
     val save = { if (name.isNotBlank()) onSave(folder.copy(name = name.trim(), color = color)) }
     val title = when {
-        !isNew -> "Modifica cartella"
-        parentName != null -> "Nuova cartella in “$parentName”"
-        else -> "Nuova cartella"
+        !isNew -> str(R.string.edit_folder)
+        parentName != null -> str(R.string.new_folder_in, parentName)
+        else -> str(R.string.new_folder)
     }
     StiloDialog(title, onDismiss, 480.dp, actions = {
-        TextButton(onDismiss) { Text("Annulla") }
+        TextButton(onDismiss) { Text(str(R.string.cancel)) }
         Button(save, enabled = name.isNotBlank()) {
-            Text(if (isNew) "Crea cartella" else "Salva")
+            Text(if (isNew) str(R.string.create_folder) else str(R.string.save))
         }
     }) {
         OutlinedTextField(
-            name, { name = it }, label = { Text("Nome") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            name, { name = it }, label = { Text(str(R.string.name)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { save() }),
         )
         Spacer(Modifier.height(14.dp))
         FlowRow(Modifier.fillMaxWidth()) {
-            Cloths.forEachIndexed { i, (label, c) -> Swatch(c, i == color, label, 28.dp) { color = i } }
+            Cloths.forEachIndexed { i, (label, c) -> Swatch(c, i == color, str(label), 28.dp) { color = i } }
         }
     }
 }
 
 @Composable
 fun MoveDialog(n: NotebookMeta, tree: FolderTree, onDismiss: () -> Unit, onNewFolder: () -> Unit, onMove: (String?) -> Unit) {
-    StiloDialog("Sposta “${n.title}”", onDismiss, 440.dp) {
-        MoveRow("Nessuna cartella", null, n.folderId == null) { onMove(null) }
+    StiloDialog(str(R.string.move_x, n.title), onDismiss, 440.dp) {
+        MoveRow(str(R.string.no_folder), null, n.folderId == null) { onMove(null) }
         tree.ordered().forEach { (f, depth) -> MoveRow(f.name, cloth(f.color), n.folderId == f.id, depth) { onMove(f.id) } }
-        TextButton(onNewFolder, Modifier.padding(top = 4.dp)) { Text("Crea una cartella") }
+        TextButton(onNewFolder, Modifier.padding(top = 4.dp)) { Text(str(R.string.create_a_folder)) }
     }
 }
 
@@ -227,12 +232,12 @@ private fun MoveRow(label: String, color: Color?, current: Boolean, depth: Int =
     ) {
         Icon(if (color == null) StiloIcons.Library else StiloIcons.Folder, null, Modifier.size(21.dp), tint = color ?: MaterialTheme.colorScheme.onSurfaceVariant)
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        if (current) Icon(StiloIcons.Check, "Posizione attuale", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        if (current) Icon(StiloIcons.Check, str(R.string.current_location), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
     }
 }
 
 @Composable
-fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onProbe: () -> Unit) {
+fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onProbe: () -> Unit, onTeach: () -> Unit) {
     val store = app.settings
     val s = store.value
     val scope = rememberCoroutineScope()
@@ -252,60 +257,70 @@ fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onPr
     }
 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
-        if (uri != null) run({ app.repo.backup(uri); "Backup salvato." }, "Non sono riuscito a salvare il backup.")
+        if (uri != null) run({ app.repo.backup(uri); str(R.string.backup_saved) }, str(R.string.backup_save_failed))
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) run({
             when (val n = app.repo.restore(uri)) {
-                0 -> "Hai già tutti i quaderni di questo backup, aggiornati."
-                1 -> "Ripristinato 1 quaderno."
-                else -> "Ripristinati $n quaderni."
+                0 -> str(R.string.restore_nothing)
+                else -> plural(R.plurals.restored, n, n)
             }
-        }, "Non riesco a leggere questo file. Scegli un backup creato con Stilo.")
+        }, str(R.string.backup_unreadable))
     }
 
-    StiloDialog("Impostazioni", onDismiss, 600.dp) {
-        SectionLabel("Scrittura", Modifier.padding(top = 4.dp))
-        SwitchRow("Scrivi anche con il dito", s.fingerDraws, "Spento, le dita servono solo a scorrere e ingrandire") { on ->
+    StiloDialog(str(R.string.settings), onDismiss, 600.dp) {
+        SectionLabel(str(R.string.writing), Modifier.padding(top = 4.dp))
+        SwitchRow(str(R.string.finger_draws), s.fingerDraws, str(R.string.finger_draws_hint)) { on ->
             store.update { it.copy(fingerDraws = on) }
         }
-        SwitchRow("Ignora il palmo", s.palmGuard, "Blocca i tocchi mentre la penna è vicina allo schermo") { on ->
+        SwitchRow(str(R.string.palm_guard), s.palmGuard, str(R.string.palm_guard_hint)) { on ->
             store.update { it.copy(palmGuard = on) }
         }
-        SwitchRow("Raddrizza tenendo fermo", s.holdToShape, "Fermati a fine tratto per ottenere linee e figure perfette") { on ->
+        SwitchRow(str(R.string.finger_undo), s.fingerTapUndo, str(R.string.finger_undo_hint)) { on ->
+            store.update { it.copy(fingerTapUndo = on) }
+        }
+        SwitchRow(str(R.string.hold_to_shape), s.holdToShape, str(R.string.hold_to_shape_hint)) { on ->
             store.update { it.copy(holdToShape = on) }
         }
-        SwitchRow("Dopo la gomma torna alla penna", s.eraserReturns) { on -> store.update { it.copy(eraserReturns = on) } }
+        SwitchRow(str(R.string.eraser_returns), s.eraserReturns) { on -> store.update { it.copy(eraserReturns = on) } }
 
-        Section("Pulsanti della penna")
-        ChoiceRow("Pulsante principale", s.primaryButton, PenButtonAction.entries, { it.label }) { a -> store.update { it.copy(primaryButton = a) } }
-        ChoiceRow("Secondo pulsante", s.secondaryButton, PenButtonAction.entries, { it.label }) { a -> store.update { it.copy(secondaryButton = a) } }
+        Section(str(R.string.pen_buttons))
+        ChoiceRow(str(R.string.primary_button), s.primaryButton, PenButtonAction.entries, { it.label }) { a -> store.update { it.copy(primaryButton = a) } }
+        ChoiceRow(str(R.string.secondary_button), s.secondaryButton, PenButtonAction.entries, { it.label }) { a -> store.update { it.copy(secondaryButton = a) } }
         Text(
-            "Alcuni tablet riservano un pulsante agli screenshot e non lo passano alle app. Con la prova vedi quali segnali arrivano davvero.",
+            str(R.string.pen_buttons_hint),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onProbe) { Text("Prova la penna") }
+        TextButton(onProbe) { Text(str(R.string.test_pen)) }
 
-        Section("Aspetto")
+        Section(str(R.string.hand_title))
+        HandSection(app, onTeach)
+
+        Section(str(R.string.appearance))
         Segmented(ThemeMode.entries, s.theme, { it.label }, Modifier.fillMaxWidth()) { m -> store.update { it.copy(theme = m) } }
+        if (Build.VERSION.SDK_INT >= 33) {
+            val context = LocalContext.current
+            var language by remember { mutableStateOf(appLanguage(context)) }
+            ChoiceRow(str(R.string.language), language, Languages, ::languageName) { tag -> language = tag; setAppLanguage(context, tag) }
+        }
 
         if (!inEditor) {
-            Section("Backup")
+            Section(str(R.string.backup))
             Text(
-                "Salva una copia su Drive, su una chiavetta o sul computer. Con Nextcloud, qui sotto, i backup si fanno da soli.",
+                str(R.string.backup_hint),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button({ export.launch("Stilo ${LocalDate.now()}.zip") }, enabled = !working) { Text("Salva backup") }
+                Button({ export.launch("Stilo ${LocalDate.now()}.zip") }, enabled = !working) { Text(str(R.string.save_backup)) }
                 TextButton({ import.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")) }, enabled = !working) {
-                    Text("Ripristina")
+                    Text(str(R.string.restore))
                 }
             }
-            val line = if (working) "Un momento…" else result
+            val line = if (working) str(R.string.one_moment) else result
             if (line != null) Text(line, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
             NextcloudSection(app)
             if (app.updater.enabled) {
-                Section("Aggiornamenti")
+                Section(str(R.string.updates))
                 UpdateSection(app)
             }
         }

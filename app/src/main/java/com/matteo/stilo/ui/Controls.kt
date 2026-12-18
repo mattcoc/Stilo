@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -84,8 +85,10 @@ import com.matteo.stilo.data.PaperTemplate
 import com.matteo.stilo.data.PaperTone
 import com.matteo.stilo.ink.AssetStore
 import com.matteo.stilo.ink.PageRenderer
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
-/** Pulsante-icona da 44 dp, con stato selezionato opzionale. */
+/** Pulsante-icona con area interattiva accessibile e stato selezionato opzionale. */
 @Composable
 fun ToolButton(
     icon: ImageVector,
@@ -99,7 +102,7 @@ fun ToolButton(
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(MaterialTheme.shapes.small)
             .background(if (selected) scheme.primaryContainer else Color.Transparent)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
@@ -200,7 +203,7 @@ fun WidthButton(width: Float, color: Color, selected: Boolean, onClick: () -> Un
             .clip(MaterialTheme.shapes.small)
             .background(if (selected) scheme.primaryContainer else Color.Transparent)
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = "Spessore ${mm(width)}" },
+            .semantics { contentDescription = str(R.string.thickness_x, mm(width)) },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(22.dp)) {
@@ -293,7 +296,7 @@ fun ColorPicker(color: Color, onChange: (Color) -> Unit) {
     val hueColor = Color(android.graphics.Color.HSVToColor(floatArrayOf(h, 1f, 1f)))
     Canvas(
         Modifier.fillMaxWidth().height(120.dp).clip(MaterialTheme.shapes.small).dragPoint { x, y -> s = x; v = 1 - y; emit() }
-            .semantics { contentDescription = "Saturazione e luminosità" },
+            .semantics { contentDescription = str(R.string.saturation_brightness) },
     ) {
         drawRect(Brush.horizontalGradient(listOf(Color.White, hueColor)))
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
@@ -305,7 +308,7 @@ fun ColorPicker(color: Color, onChange: (Color) -> Unit) {
     val rainbow = remember { (0..12).map { Color(android.graphics.Color.HSVToColor(floatArrayOf(it * 30f % 360f, 1f, 1f))) } }
     Canvas(
         Modifier.fillMaxWidth().height(26.dp).clip(CircleShape).dragPoint { x, _ -> h = (x * 360f).coerceAtMost(359.9f); emit() }
-            .semantics { contentDescription = "Tinta" },
+            .semantics { contentDescription = str(R.string.hue) },
     ) {
         drawRect(Brush.horizontalGradient(rainbow))
         val x = (h / 360f * size.width).coerceIn(13.dp.toPx(), size.width - 13.dp.toPx())
@@ -417,7 +420,7 @@ fun TextPrompt(title: String, label: String, initial: String, confirm: String, o
             )
         },
         confirmButton = { Button({ onConfirm(value.text.trim()) }, enabled = ok) { Text(confirm) } },
-        dismissButton = { TextButton(onDismiss) { Text("Annulla") } },
+        dismissButton = { TextButton(onDismiss) { Text(str(R.string.cancel)) } },
     )
 }
 
@@ -435,7 +438,7 @@ fun Confirm(title: String, body: String, confirm: String, onDismiss: () -> Unit,
                 ),
             ) { Text(confirm) }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Annulla") } },
+        dismissButton = { TextButton(onDismiss) { Text(str(R.string.cancel)) } },
     )
 }
 
@@ -457,7 +460,7 @@ fun CenterMessage(title: String, body: String, modifier: Modifier = Modifier, ac
     ) {
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Text(
-            body, Modifier.padding(top = 8.dp, bottom = 20.dp).width(380.dp), style = MaterialTheme.typography.bodyMedium,
+            body, Modifier.padding(top = 8.dp, bottom = 20.dp).fillMaxWidth().widthIn(max = 380.dp), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
         action()

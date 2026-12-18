@@ -8,7 +8,7 @@ Stilo è un'app per scrivere, disegnare e annotare PDF con la penna, organizzand
 [![Licenza: GPL v3](https://img.shields.io/badge/licenza-GPLv3-blue.svg)](LICENSE)
 ![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84.svg)
 
-L'interfaccia è in italiano.
+L'interfaccia è in italiano, inglese e russo: segue la lingua del tablet, oppure la scegli nelle impostazioni (Android 13 e successivi).
 
 ## Cosa sa fare
 
@@ -16,7 +16,8 @@ L'interfaccia è in italiano.
 - Cinque strumenti: stilografica, penna a sfera, pennello, matita ed evidenziatore, con colori e spessori propri e sensibilità alla pressione regolabile.
 - **L'evidenziatore si aggancia alle righe di testo dei PDF**, per sottolineare in modo pulito.
 - Riconoscimento delle forme: fermati a fine tratto e linee, triangoli, quadrilateri ed ellissi diventano perfetti.
-- Gomma, lazo per selezionare, spostare, copiare e duplicare, annulla e ripeti.
+- Gomma a tratto intero o precisa, **sensibile alla pressione**: premendo di più cancella un'area più larga. Lazo per selezionare, spostare, copiare e duplicare, annulla e ripeti.
+- **La tua calligrafia**: scrivi una volta ogni lettera e Stilo impara la tua mano. Poi scrivi un testo con la tastiera e lo inserisce scritto come lo scriveresti tu, con piccole variazioni naturali (nessuna lettera è uguale all'altra) e appoggiato sulle righe del foglio. Tutto resta sul tablet.
 - Caselle di testo, immagini e puntatore laser.
 - **Lente**: una finestra ingrandita in basso per scrivere in piccolo con calligrafia grande.
 - Pulsanti della penna configurabili (gomma o lazo finché premuto, alterna penna e gomma, annulla), blocco del palmo e scrittura anche con il dito.
@@ -34,6 +35,7 @@ L'interfaccia è in italiano.
 - Cartelle e sottocartelle colorate, preferiti, recenti e cestino (30 giorni).
 - Copertine con anteprima della prima pagina, ricerca per titolo, ordinamento per data di creazione o per titolo.
 - Tema chiaro, scuro o di sistema.
+- Lingua: italiano, English, русский.
 
 ### Backup
 - Backup completo in un file `.zip`, da salvare dove vuoi (Drive, chiavetta, computer) e da ripristinare in qualsiasi momento.
@@ -88,13 +90,15 @@ app/src/main/java/com/matteo/stilo/
 
 I quaderni stanno nella memoria privata dell'app, uno per cartella, con un file per pagina; i PDF e le immagini sono salvati accanto, come allegati.
 
+I testi dell'interfaccia sono in `app/src/main/res/values/strings.xml` (inglese, la lingua di base), `values-it` e `values-ru`. Per aggiungere una lingua basta una nuova cartella `values-xx` con la traduzione: Android la mostra da solo tra le lingue dell'app.
+
 ## Privacy
 
 Stilo usa internet solo per due cose: il backup su Nextcloud, verso il server che inserisci tu, e il controllo degli aggiornamenti, che legge le release di questo repository su GitHub e si può spegnere. Non ci sono statistiche, pubblicità o tracciamenti. La password di Nextcloud è cifrata con una chiave del sistema Android e non finisce nei backup di Google.
 
 ## Contribuire
 
-Segnalazioni e proposte sono benvenute nelle [issue](https://github.com/mattcoc/Stilo/issues). Per una modifica al codice apri una pull request: la build automatica controlla che compili e che i test passino.
+Segnalazioni, proposte e nuove traduzioni sono benvenute nelle [issue](https://github.com/mattcoc/Stilo/issues). Per una modifica al codice apri una pull request: la build automatica controlla che compili e che i test passino.
 
 ## Licenza
 
@@ -106,4 +110,4 @@ Notein è un marchio dei rispettivi proprietari. Stilo non è affiliato a Notein
 
 ### In English
 
-Stilo is a free, open-source handwriting and PDF annotation app for Android tablets (Android 10+), built around the stylus: pressure-sensitive pens, a highlighter that snaps to PDF text, shape recognition, a magnifier writing window, nested folders, tabs, zip backups, automatic backups to your own Nextcloud server, in-app updates from GitHub releases, and an importer that turns Notein backups into editable notebooks. The interface is in Italian. Licensed under GPL-3.0.
+Stilo is a free, open-source handwriting and PDF annotation app for Android tablets (Android 10+), built around the stylus: pressure-sensitive pens, a highlighter that snaps to PDF text, shape recognition, a magnifier writing window, nested folders, tabs, zip backups, automatic backups to your own Nextcloud server, in-app updates from GitHub releases, and an importer that turns Notein backups into editable notebooks. The interface is available in English, Italian and Russian, and new translations are welcome (`app/src/main/res/values-xx/strings.xml`). Licensed under GPL-3.0.

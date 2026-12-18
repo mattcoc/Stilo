@@ -28,6 +28,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 /** Stato in memoria di una pagina. Si modifica solo dal thread principale. */
 class PageState(meta: PageMeta) {
@@ -319,7 +321,7 @@ class NoteDocument(val repo: Repository, private var base: NotebookMeta) {
     // ---- Struttura ----
 
     fun rename(value: String) {
-        title = value.trim().ifBlank { "Senza titolo" }
+        title = value.trim().ifBlank { str(R.string.untitled) }
         metaDirty = true
         save()
     }

@@ -1,6 +1,7 @@
 package com.matteo.stilo.data
 
 import android.graphics.Matrix
+import androidx.annotation.StringRes
 import android.graphics.Path
 import android.graphics.RectF
 import android.text.Layout
@@ -12,17 +13,21 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.serialization.Serializable
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 private val idSource = AtomicLong(System.currentTimeMillis() shl 12)
 fun newItemId(): Long = idSource.incrementAndGet()
 
 @Serializable
-enum class PenKind(val label: String) {
-    FOUNTAIN("Stilografica"),
-    BALL("Sfera"),
-    BRUSH("Pennello"),
-    PENCIL("Matita"),
-    HIGHLIGHTER("Evidenziatore"),
+enum class PenKind(@StringRes private val res: Int) {
+    FOUNTAIN(R.string.pen_fountain),
+    BALL(R.string.pen_ball),
+    BRUSH(R.string.pen_brush),
+    PENCIL(R.string.pen_pencil),
+    HIGHLIGHTER(R.string.pen_highlighter);
+
+    val label: String get() = str(res)
 }
 
 /** Contenuto di una pagina. Gli elementi sono immutabili: ogni modifica ne crea uno nuovo. */

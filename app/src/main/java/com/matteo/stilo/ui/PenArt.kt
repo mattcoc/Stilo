@@ -31,6 +31,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.matteo.stilo.data.PenKind
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 /** Una penna appesa alla barra degli strumenti: [kind] nullo è la gomma. */
 @Composable
@@ -39,7 +41,7 @@ fun HangingPen(kind: PenKind?, ink: Color, selected: Boolean, height: Dp, onClic
         if (selected) height - 5.dp else height - 21.dp,
         spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow), label = "pen",
     )
-    val name = kind?.label ?: "Gomma"
+    val name = kind?.label ?: str(R.string.eraser)
     Box(
         Modifier
             .width(46.dp)

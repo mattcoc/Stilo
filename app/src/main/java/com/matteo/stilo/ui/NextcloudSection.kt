@@ -43,6 +43,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import com.matteo.stilo.R
+import com.matteo.stilo.str
 
 /** Backup sul proprio Nextcloud: collegamento, backup automatico, backup e ripristino a mano. */
 @Composable
@@ -57,18 +59,18 @@ fun NextcloudSection(app: StiloApp) {
         ConnectForm(cloud, s)
     } else {
         val idle = s.busy == null
-        Text("Collegato come ${account.name} su ${account.host}", style = MaterialTheme.typography.bodyMedium)
+        Text(str(R.string.connected_as, account.name, account.host), style = MaterialTheme.typography.bodyMedium)
         Text(
-            "I backup vanno nella cartella ${WebDav.FOLDER} del tuo Nextcloud; restano gli ultimi ${Nextcloud.KEEP}.",
+            str(R.string.nextcloud_folder_info, WebDav.FOLDER, Nextcloud.KEEP),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(6.dp))
-        SwitchRow("Backup automatico", s.auto, "Una volta al giorno, con il Wi-Fi, se hai cambiato qualcosa") { cloud.setAuto(it) }
+        SwitchRow(str(R.string.auto_backup), s.auto, str(R.string.auto_backup_hint)) { cloud.setAuto(it) }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(cloud::backupNow, enabled = idle) { Text("Fai il backup ora") }
-            TextButton({ restoring = true }, enabled = idle) { Text("Ripristina…") }
+            Button(cloud::backupNow, enabled = idle) { Text(str(R.string.backup_now)) }
+            TextButton({ restoring = true }, enabled = idle) { Text(str(R.string.restore_more)) }
             Spacer(Modifier.weight(1f))
-            TextButton(cloud::disconnect, enabled = idle) { Text("Scollega") }
+            TextButton(cloud::disconnect, enabled = idle) { Text(str(R.string.disconnect)) }
         }
         StatusLine(s, lastBackup(s.lastBackup))
     }
@@ -85,11 +87,11 @@ private fun ConnectForm(cloud: Nextcloud, s: Nextcloud.Status) {
     val idle = s.busy == null && !waiting
 
     Text(
-        "Salva i backup sul tuo server Nextcloud. Accedi dal browser: Stilo riceve un accesso tutto suo, che puoi revocare quando vuoi, e non vede la tua password.",
+        str(R.string.nextcloud_intro),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     OutlinedTextField(
-        server, { server = it }, label = { Text("Indirizzo del server") }, placeholder = { Text("cloud.esempio.it") },
+        server, { server = it }, label = { Text(str(R.string.server_address)) }, placeholder = { Text("cloud.esempio.it") },
         singleLine = true, enabled = !waiting, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = if (manual) ImeAction.Next else ImeAction.Go,
@@ -99,22 +101,22 @@ private fun ConnectForm(cloud: Nextcloud, s: Nextcloud.Status) {
     when {
         waiting -> {
             Text(
-                "Accedi nella pagina che si è aperta e concedi l'accesso a Stilo, poi torna qui: il collegamento si completa da solo.",
+                str(R.string.login_flow_hint),
                 Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium,
             )
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(cloud::reopenBrowser) { Text("Riapri la pagina") }
-                TextButton(cloud::cancelLogin) { Text("Annulla") }
+                TextButton(cloud::reopenBrowser) { Text(str(R.string.reopen_page)) }
+                TextButton(cloud::cancelLogin) { Text(str(R.string.cancel)) }
             }
         }
         manual -> {
             OutlinedTextField(
-                login, { login = it }, label = { Text("Nome utente") }, singleLine = true,
+                login, { login = it }, label = { Text(str(R.string.username)) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next),
             )
             OutlinedTextField(
-                password, { password = it }, label = { Text("Password per app") }, singleLine = true,
+                password, { password = it }, label = { Text(str(R.string.app_password)) }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = {
@@ -122,20 +124,20 @@ private fun ConnectForm(cloud: Nextcloud, s: Nextcloud.Status) {
                 }),
             )
             Text(
-                "La crei in Nextcloud, in Impostazioni personali › Sicurezza › Dispositivi e sessioni.",
+                str(R.string.app_password_hint),
                 Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
                     { cloud.connectWithPassword(server, login, password) },
                     enabled = idle && server.isNotBlank() && login.isNotBlank() && password.isNotBlank(),
-                ) { Text("Collega") }
-                TextButton({ manual = false }) { Text("Accedi dal browser") }
+                ) { Text(str(R.string.connect)) }
+                TextButton({ manual = false }) { Text(str(R.string.sign_in_browser)) }
             }
         }
         else -> Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button({ cloud.connect(server) }, enabled = idle && server.isNotBlank()) { Text("Collega") }
-            TextButton({ manual = true }) { Text("Usa una password per app") }
+            Button({ cloud.connect(server) }, enabled = idle && server.isNotBlank()) { Text(str(R.string.connect)) }
+            TextButton({ manual = true }) { Text(str(R.string.use_app_password)) }
         }
     }
     StatusLine(s, null)
@@ -172,9 +174,9 @@ private fun RestoreDialog(cloud: Nextcloud, onDismiss: () -> Unit) {
             problem = cloud.describe(e)
         }
     }
-    StiloDialog("Ripristina da Nextcloud", onDismiss, 540.dp) {
+    StiloDialog(str(R.string.restore_from_nextcloud), onDismiss, 540.dp) {
         Text(
-            "Scegli un backup. I quaderni che hai già restano: si aggiungono quelli che mancano e si aggiornano quelli più vecchi.",
+            str(R.string.restore_pick_hint),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(12.dp))
@@ -184,16 +186,16 @@ private fun RestoreDialog(cloud: Nextcloud, onDismiss: () -> Unit) {
             error != null -> Text(error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             list == null -> Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.padding(end = 10.dp).size(16.dp), strokeWidth = 2.dp)
-                Text("Carico l'elenco…", style = MaterialTheme.typography.bodyMedium)
+                Text(str(R.string.loading_list), style = MaterialTheme.typography.bodyMedium)
             }
             list.isEmpty() -> Text(
-                "Nella cartella ${WebDav.FOLDER} del tuo Nextcloud non ci sono ancora backup.",
+                str(R.string.no_backups_yet, WebDav.FOLDER),
                 style = MaterialTheme.typography.bodyMedium,
             )
             else -> for (e in list) {
                 Row(
                     Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
-                        .clickable(onClickLabel = "Ripristina") {
+                        .clickable(onClickLabel = str(R.string.restore)) {
                             cloud.restore(e)
                             onDismiss()
                         }
@@ -214,19 +216,18 @@ private fun RestoreDialog(cloud: Nextcloud, onDismiss: () -> Unit) {
     }
 }
 
-private val ITALIAN = Locale.ITALIAN
 
 private fun lastBackup(time: Long): String {
-    if (time == 0L) return "Ancora nessun backup."
+    if (time == 0L) return str(R.string.no_backup_yet)
     val at = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())
     val today = LocalDate.now()
-    val day = when (at.toLocalDate()) {
-        today -> "oggi"
-        today.minusDays(1) -> "ieri"
-        else -> at.format(DateTimeFormatter.ofPattern("d MMMM", ITALIAN))
+    val time = at.format(DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
+    return when (at.toLocalDate()) {
+        today -> str(R.string.last_backup_today, time)
+        today.minusDays(1) -> str(R.string.last_backup_yesterday, time)
+        else -> str(R.string.last_backup_on, at.format(DateTimeFormatter.ofPattern(str(R.string.date_day_month), Locale.getDefault())), time)
     }
-    return "Ultimo backup: $day alle ${at.format(DateTimeFormatter.ofPattern("HH:mm"))}"
 }
 
 private fun fullDate(time: Long): String =
-    Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", ITALIAN))
+    Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.LONG, java.time.format.FormatStyle.SHORT))
