@@ -18,7 +18,7 @@ jobs:
           java-version: 21
 
       - name: Android SDK 37
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
 
       - uses: gradle/actions/setup-gradle@v5
 
