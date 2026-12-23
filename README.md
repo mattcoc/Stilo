@@ -1,5 +1,7 @@
 # Stilo
 
+![Stilo, appunti a mano per tablet Android](docs/screenshots/banner.webp)
+
 **Appunti a mano per tablet Android, pensati per la penna.**
 
 Stilo è un'app per scrivere, disegnare e annotare PDF con la penna, organizzando i quaderni in cartelle. È nata per studiare su un tablet Xiaomi con la sua penna, ma funziona su qualsiasi tablet Android 10 o successivo. È open source, non ha pubblicità, non raccoglie dati e funziona senza account.
@@ -9,6 +11,19 @@ Stilo è un'app per scrivere, disegnare e annotare PDF con la penna, organizzand
 ![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84.svg)
 
 L'interfaccia è in italiano, inglese e russo: segue la lingua del tablet, oppure la scegli nelle impostazioni (Android 13 e successivi).
+
+<p align="center">
+  <img src="docs/screenshots/1-libreria.webp" width="24%" alt="La libreria con i quaderni e le cartelle">
+  <img src="docs/screenshots/2-scrittura.webp" width="24%" alt="Una pagina di appunti scritti a mano">
+  <img src="docs/screenshots/3-incolla.webp" width="24%" alt="Un testo incollato e riscritto con la propria scrittura">
+  <img src="docs/screenshots/4-pdf.webp" width="24%" alt="Un PDF evidenziato e annotato">
+</p>
+<p align="center">
+  <img src="docs/screenshots/5-lente.webp" width="24%" alt="La lente per scrivere in grande">
+  <img src="docs/screenshots/6-quaderno.webp" width="24%" alt="La scelta di copertina e carta per un nuovo quaderno">
+  <img src="docs/screenshots/7-tema.webp" width="24%" alt="La libreria con il tema chiaro e scuro">
+  <img src="docs/screenshots/8-gratis.webp" width="24%" alt="Stilo è gratis e open source">
+</p>
 
 ## Cosa sa fare
 
