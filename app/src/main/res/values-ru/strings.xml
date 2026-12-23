@@ -499,7 +499,8 @@
     <string name="script_preparing">Подготовка к чтению заметок…</string>
     <string name="script_downloading">Загрузка распознавания почерка (около 20 МБ)…</string>
     <string name="script_reading">Чтение заметок: страница %1$d из %2$d</string>
-    <string name="script_no_model">Распознавание почерка недоступно. Проверьте подключение.</string>
+    <string name="script_no_model">Для загрузки распознавания почерка нужно подключение к интернету.</string>
+    <string name="script_failed">Распознавание почерка не запустилось: %1$s</string>
     <string name="script_retry">Повторить</string>
     <string name="script_forget">Забыть мой почерк</string>
     <string name="script_forget_body">Stilo удалит всё, что изучил, и перестанет учиться. Заметки не изменятся.</string>

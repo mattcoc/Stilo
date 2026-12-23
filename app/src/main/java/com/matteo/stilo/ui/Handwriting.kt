@@ -75,8 +75,8 @@ private fun LearnStatus(app: StiloApp, modifier: Modifier = Modifier) {
         HandLearner.State.Preparing -> SettingsStatusBanner(str(R.string.script_preparing), modifier, busy = true)
         HandLearner.State.Downloading -> SettingsStatusBanner(str(R.string.script_downloading), modifier, busy = true)
         is HandLearner.State.Reading -> SettingsStatusBanner(str(R.string.script_reading, s.done + 1, s.total), modifier, busy = true)
-        HandLearner.State.NoModel -> Column(modifier) {
-            SettingsStatusBanner(str(R.string.script_no_model), isError = true)
+        is HandLearner.State.Failed -> Column(modifier) {
+            SettingsStatusBanner(if (s.offline) str(R.string.script_no_model) else str(R.string.script_failed, s.reason.take(160)), isError = true)
             TextButton({ hand.scan() }) { Text(str(R.string.script_retry)) }
         }
         HandLearner.State.Idle -> if (hand.enabled) {

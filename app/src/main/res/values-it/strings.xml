@@ -461,7 +461,8 @@
     <string name="script_preparing">Mi preparo a leggere le tue note…</string>
     <string name="script_downloading">Scarico il riconoscimento della scrittura (circa 20 MB)…</string>
     <string name="script_reading">Leggo le tue note: pagina %1$d di %2$d</string>
-    <string name="script_no_model">Il riconoscimento della scrittura non è disponibile. Controlla la connessione.</string>
+    <string name="script_no_model">Serve la connessione per scaricare il riconoscimento della scrittura.</string>
+    <string name="script_failed">Il riconoscimento della scrittura non è partito: %1$s</string>
     <string name="script_retry">Riprova</string>
     <string name="script_forget">Dimentica la mia scrittura</string>
     <string name="script_forget_body">Stilo cancella ciò che ha imparato e smette di imparare. Le note restano come sono.</string>

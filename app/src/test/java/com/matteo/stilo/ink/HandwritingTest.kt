@@ -105,7 +105,7 @@ class HandwritingTest {
     @Test
     fun `impara tutte le parole con la misura giusta`() {
         val style = learn(lines)
-        assertEquals(lines.flatMap { it.split(' ') }.toSet(), style.words.map { it.text }.toSet())
+        assertEquals(lines.flatMap { it.split(' ') }.filter { it.length > 1 }.toSet(), style.words.map { it.text }.toSet())
         assertEquals(xh, style.size, 0.5f)
         val sure = style.words.sumOf { w -> w.sure.count { it } }
         assertTrue("sicure $sure", sure >= style.words.sumOf { it.text.length } * 0.95)
@@ -128,6 +128,11 @@ class HandwritingTest {
         var n = 0
         val shaky = InkRecognizer { _, _, _ -> listOf(if (n++ == 0) "la mela verde" else "boh") }
         assertTrue(runBlocking { HandReader.learn(ink, "p", HandStyle(), shaky) }.isEmpty())
+    }
+
+    @Test
+    fun `una lettera isolata non si impara`() {
+        assertEquals(listOf("carta", "penna"), learn(listOf("carta e penna")).words.map { it.text })
     }
 
     @Test

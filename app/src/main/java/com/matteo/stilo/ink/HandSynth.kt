@@ -112,8 +112,8 @@ class HandSynth(private val style: HandStyle) {
         for (s in strokes) for (j in 0 until s.size / S) s[j * S] -= left
         Cut(
             strokes, right - left, entry, exit,
-            (left - before).takeIf { before > -Float.MAX_VALUE && entry < 0 }?.coerceIn(-0.3f, 0.6f),
-            (after - right).takeIf { after < Float.MAX_VALUE && exit < 0 }?.coerceIn(-0.3f, 0.6f),
+            (left - before).takeIf { before > -Float.MAX_VALUE && entry < 0 }?.coerceIn(-0.3f, 0.4f),
+            (after - right).takeIf { after < Float.MAX_VALUE && exit < 0 }?.coerceIn(-0.3f, 0.4f),
         )
     }
 

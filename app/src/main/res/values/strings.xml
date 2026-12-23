@@ -462,7 +462,8 @@
     <string name="script_preparing">Getting ready to read your notes…</string>
     <string name="script_downloading">Downloading handwriting recognition (about 20 MB)…</string>
     <string name="script_reading">Reading your notes: page %1$d of %2$d</string>
-    <string name="script_no_model">Handwriting recognition is not available. Check your connection.</string>
+    <string name="script_no_model">You need a connection to download handwriting recognition.</string>
+    <string name="script_failed">Handwriting recognition did not start: %1$s</string>
     <string name="script_retry">Try again</string>
     <string name="script_forget">Forget my handwriting</string>
     <string name="script_forget_body">Stilo deletes what it learned and stops learning. Your notes stay as they are.</string>

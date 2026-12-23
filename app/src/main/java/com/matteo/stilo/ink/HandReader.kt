@@ -45,8 +45,11 @@ object HandReader {
         return out
     }
 
-    /** Parole con lettere note; quelle con apostrofo e puntini insieme sono ambigue e si saltano. */
-    private fun worth(t: String) = t.length <= 22 && t.any { it.isLetterOrDigit() } && t.all(HandSplit::knows) &&
+    /**
+     * Parole con lettere note. Si saltano quelle ambigue: una lettera da sola (un 5 si legge anche s) e
+     * apostrofo e puntini insieme.
+     */
+    private fun worth(t: String) = t.length <= 22 && (t.any(Char::isDigit) || t.count(Char::isLetter) > 1) && t.any { it.isLetterOrDigit() } && t.all(HandSplit::knows) &&
         !('\'' in t && t.any(HandSplit::hasMark))
 
     private fun bare(t: String) = t.trim().trim { it in EDGE }

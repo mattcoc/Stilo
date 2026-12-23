@@ -1,6 +1,7 @@
 package com.matteo.stilo.data
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.util.AtomicFile
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -53,7 +54,8 @@ class HandLearner(
         data object Preparing : State
         data object Downloading : State
         data class Reading(val done: Int, val total: Int) : State
-        data object NoModel : State
+        /** Non si è potuto leggere: senza rete, oppure per l'errore [reason]. */
+        data class Failed(val offline: Boolean, val reason: String) : State
     }
 
     /** Sta nella cartella della libreria, così entra nei backup insieme ai quaderni. */
@@ -127,9 +129,11 @@ class HandLearner(
                 state = State.Idle
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Anche gli Error: un guasto del riconoscitore non deve mai impedire di aprire le note.
                 Log.w("Stilo", "Apprendimento della scrittura interrotto", e)
-                state = State.NoModel
+                val net = context.getSystemService(ConnectivityManager::class.java)
+                state = State.Failed(net.activeNetwork == null, e.message ?: e.javaClass.simpleName)
             }
         }
     }
