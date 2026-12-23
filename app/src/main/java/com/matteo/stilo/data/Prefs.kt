@@ -102,6 +102,8 @@ data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val sortByName: Boolean = false,
     val autoUpdates: Boolean = true,
+    /** Impara la scrittura dalle note, per poter scrivere il testo incollato con la stessa mano. */
+    val learnHand: Boolean = false,
     val lastTemplate: PaperTemplate = PaperTemplate.LINES,
     val lastTone: PaperTone = PaperTone.WHITE,
     val lastFormat: PageFormat = PageFormat.A4,

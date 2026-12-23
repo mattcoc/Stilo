@@ -491,4 +491,27 @@
     <string name="press_erase_level">Нужный нажим</string>
     <string name="press_erase_level_hint">Если стирает при обычном письме, увеличьте. Силу нажима показывает «Проверить перо».</string>
     <string name="hand_hint">Перо прокручивает страницу, не рисуя.</string>
+    <string name="script_title">Ваш почерк</string>
+    <string name="script_learn">Изучать мой почерк</string>
+    <string name="script_learn_hint">Stilo изучает его по вашим заметкам на этом планшете и использует при вставке текста.</string>
+    <string name="script_status">Изучено букв и знаков: %1$d, слов: %2$d</string>
+    <string name="script_none">Разборчивых слов пока нет. Напишите несколько строк в тетради и закройте её.</string>
+    <string name="script_preparing">Подготовка к чтению заметок…</string>
+    <string name="script_downloading">Загрузка распознавания почерка (около 20 МБ)…</string>
+    <string name="script_reading">Чтение заметок: страница %1$d из %2$d</string>
+    <string name="script_no_model">Распознавание почерка недоступно. Проверьте подключение.</string>
+    <string name="script_retry">Повторить</string>
+    <string name="script_forget">Забыть мой почерк</string>
+    <string name="script_forget_body">Stilo удалит всё, что изучил, и перестанет учиться. Заметки не изменятся.</string>
+    <string name="script_privacy">Всё происходит на планшете: ваш почерк попадает только в ваши резервные копии. Распознавание — от Google (ML Kit); Google может получать технические данные о его работе.</string>
+    <string name="paste_title">Вставить текст</string>
+    <string name="paste_as_text">Как текст</string>
+    <string name="paste_by_hand">Моим почерком</string>
+    <string name="paste_rewrite">Переписать</string>
+    <string name="paste_size">Размер</string>
+    <string name="paste_empty">Нечего вставлять</string>
+    <string name="paste_missing">Не встречались в заметках, оставлены пустыми: %1$s</string>
+    <string name="paste_long">Длинный текст: от руки пишутся только первые %1$d символов</string>
+    <string name="paste_intro">Stilo может написать этот текст вашим почерком. Он учится по вашим заметкам, ничего заполнять не нужно.</string>
+    <string name="paste_few">Stilo нужно ещё немного рукописных заметок, чтобы изучить ваш почерк.</string>
 </resources>

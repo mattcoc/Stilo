@@ -43,7 +43,8 @@ sealed interface PageItem {
 /**
  * Un tratto di penna. [points] contiene gruppi di [STRIDE] valori: x, y, tempo (ms), pressione
  * (-1 se non disponibile). Se [shape] è vero i punti sono i vertici di una figura geometrica
- * a spessore costante.
+ * a spessore costante. [generated] distingue i tratti scritti da Stilo con la calligrafia imparata:
+ * non si usano per imparare, altrimenti Stilo copierebbe sé stesso.
  */
 class InkStroke(
     override val id: Long,
@@ -57,6 +58,7 @@ class InkStroke(
     val shape: Boolean = false,
     val closed: Boolean = false,
     prebuilt: Path? = null,
+    val generated: Boolean = false,
 ) : PageItem {
     val count: Int get() = points.size / STRIDE
     fun x(i: Int) = points[i * STRIDE]
@@ -79,7 +81,7 @@ class InkStroke(
         points: FloatArray = this.points,
         prebuilt: Path? = null,
         closed: Boolean = this.closed,
-    ) = InkStroke(id, kind, color, size, sensitivity, smoothing, unitCm, points, shape, closed, prebuilt)
+    ) = InkStroke(id, kind, color, size, sensitivity, smoothing, unitCm, points, shape, closed, prebuilt, generated)
 
     override fun transformed(m: Matrix, scale: Float, degrees: Float): PageItem {
         val xy = FloatArray(count * 2) { points[(it / 2) * STRIDE + it % 2] }

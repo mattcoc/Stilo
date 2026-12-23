@@ -195,6 +195,16 @@ class Repository(private val context: Context, private val scope: CoroutineScope
         }
     }
 
+    /** Quando è stata salvata ogni pagina scritta dei quaderni [books], con chiave "quaderno/pagina". */
+    suspend fun pageStamps(books: List<NotebookMeta>): Map<String, Long> = withContext(io) {
+        val out = LinkedHashMap<String, Long>()
+        for (b in books) for (p in b.pages) {
+            val f = pageFile(b.id, p.id)
+            if (f.exists()) out["${b.id}/${p.id}"] = f.lastModified()
+        }
+        out
+    }
+
     fun saveThumb(notebook: String, bitmap: Bitmap) {
         scope.launch(io) {
             if (!dir(notebook).exists()) return@launch
@@ -334,6 +344,9 @@ class Repository(private val context: Context, private val scope: CoroutineScope
         }
     }
 
+    /** Chiamato (su un thread di lavoro) dopo un ripristino. */
+    var onRestored: () -> Unit = {}
+
     /** Aggiunge i quaderni del backup a quelli presenti; a parità di quaderno vince il più recente. */
     suspend fun restore(source: Uri): Int = restore {
         context.contentResolver.openInputStream(source) ?: throw IOException("Impossibile aprire il file")
@@ -376,7 +389,12 @@ class Repository(private val context: Context, private val scope: CoroutineScope
             }.getOrDefault(emptyList())
             val merged = _library.value.folders + extra.filter { f -> _library.value.folders.none { it.id == f.id } }
             write(foldersFile, json.encodeToString(folderList, merged).toByteArray())
+            // La scrittura del backup si prende solo se qui non se n'è ancora imparata una.
+            val hand = File(tmp, HandLearner.FILE_NAME)
+            val mineHand = File(root, HandLearner.FILE_NAME)
+            if (hand.isFile && !mineHand.exists()) hand.copyTo(mineHand)
             reload()
+            onRestored()
             count
         } finally {
             tmp.deleteRecursively()

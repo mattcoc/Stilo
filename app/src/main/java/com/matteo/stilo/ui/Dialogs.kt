@@ -348,6 +348,8 @@ fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onPr
                     SettingsDivider()
                     PressureEraseRows(store, inCard = true)
                 }
+                SettingsSectionHeader(str(R.string.script_title), Modifier.padding(top = 20.dp))
+                HandSection(app)
                 SettingsSectionHeader(str(R.string.pen_buttons), Modifier.padding(top = 20.dp))
                 SettingsCard {
                     ChoiceRow(str(R.string.primary_button), s.primaryButton, PenButtonAction.entries, { it.label }) { a ->

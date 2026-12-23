@@ -1,6 +1,7 @@
 package com.matteo.stilo
 
 import android.app.Application
+import com.matteo.stilo.data.HandLearner
 import com.matteo.stilo.data.Nextcloud
 import com.matteo.stilo.data.NoteinImport
 import com.matteo.stilo.data.Repository
@@ -9,6 +10,7 @@ import com.matteo.stilo.data.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class StiloApp : Application() {
     /** Vive quanto il processo: i salvataggi finiscono anche se si chiude subito l'editor. */
@@ -20,6 +22,8 @@ class StiloApp : Application() {
     lateinit var cloud: Nextcloud
         private set
     lateinit var notein: NoteinImport
+        private set
+    lateinit var hand: HandLearner
         private set
     lateinit var updater: Updater
         private set
@@ -33,6 +37,8 @@ class StiloApp : Application() {
         cloud.schedule()
         notein = NoteinImport(this, repo, scope)
         notein.repairOldFolders()
+        hand = HandLearner(this, repo, settings, scope)
+        repo.onRestored = { scope.launch { hand.reload() } }
         updater = Updater(this, scope, settings)
     }
 }

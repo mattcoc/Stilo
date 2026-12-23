@@ -37,7 +37,7 @@ object PageCodec {
                         out.writeFloat(item.size)
                         out.writeByte(item.sensitivity)
                         out.writeByte(item.smoothing)
-                        out.writeByte((if (item.shape) 1 else 0) or (if (item.closed) 2 else 0))
+                        out.writeByte((if (item.shape) 1 else 0) or (if (item.closed) 2 else 0) or (if (item.generated) 4 else 0))
                         out.writeFloat(item.unitCm)
                         out.writeInt(item.points.size)
                         val buf = ByteBuffer.allocate(item.points.size * 4)
@@ -89,7 +89,7 @@ object PageCodec {
                         val data = ByteArray(inp.readInt() * 4).also(inp::readFully)
                         val pts = FloatArray(data.size / 4).also { ByteBuffer.wrap(data).asFloatBuffer().get(it) }
                         list += InkStroke(
-                            id, kind, color, size, sens, smooth, unit, pts, flags and 1 != 0, flags and 2 != 0,
+                            id, kind, color, size, sens, smooth, unit, pts, flags and 1 != 0, flags and 2 != 0, generated = flags and 4 != 0,
                         )
                     }
                     2 -> list += ImageItem(

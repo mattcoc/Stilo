@@ -1,6 +1,7 @@
 package com.matteo.stilo.editor
 
 import android.annotation.SuppressLint
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -37,17 +38,21 @@ import com.matteo.stilo.data.ImageItem
 import com.matteo.stilo.data.InkStroke
 import com.matteo.stilo.data.PageItem
 import com.matteo.stilo.data.PenButtonAction
+import com.matteo.stilo.data.PaperTone
 import com.matteo.stilo.data.PenKind
 import com.matteo.stilo.data.ShapeKind
 import com.matteo.stilo.data.SettingsStore
 import com.matteo.stilo.data.TextItem
 import com.matteo.stilo.data.Tool
 import com.matteo.stilo.data.newItemId
+import com.matteo.stilo.ink.HandSynth
 import com.matteo.stilo.ink.InkEngine
 import com.matteo.stilo.ink.PageRenderer
 import com.matteo.stilo.ink.ShapeOutline
 import com.matteo.stilo.ink.Shapes
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -60,7 +65,17 @@ import com.matteo.stilo.str
 object InkClipboard {
     var items by mutableStateOf<List<PageItem>>(emptyList())
     var source: File? = null
+    /** Quando si è copiato: se poi si copia un testo in un'altra app, vince il testo. */
+    var time = 0L
 }
+
+/** Un testo già scritto a mano, pronto da inserire: una lista di tratti per pagina. [layout] è quello della prima non vuota. */
+class HandText(val page: PageState, val layout: HandSynth.Layout, val pages: List<List<InkStroke>>, val missing: Set<Char>) {
+    val isEmpty: Boolean get() = pages.all { it.isEmpty() }
+}
+
+/** Il generatore riusa i pezzi già ritagliati e non è condivisibile tra thread: scrive uno alla volta. */
+private val handThread = Dispatchers.Default.limitedParallelism(1)
 
 /**
  * Contenitore dell'editor: riceve tutti gli eventi e li smista. La penna usa lo strumento attivo, le
@@ -1380,6 +1395,7 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         val s = overlay.selection ?: return
         InkClipboard.items = s.items
         InkClipboard.source = doc.assets.dir
+        InkClipboard.time = System.currentTimeMillis()
     }
 
     fun duplicateSelection() {
@@ -1417,8 +1433,25 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         return Triple(page, x, (top + bottom) / 2)
     }
 
+    /** Chiamato quando si incolla un testo copiato altrove; null se non c'è niente da incollare. */
+    var onPasteText: (String?) -> Unit = {}
+
+    private fun copiedText(): String? {
+        val clips = context.getSystemService(ClipboardManager::class.java)
+        val about = clips.primaryClipDescription ?: return null
+        if (!about.hasMimeType("text/*")) return null
+        if (InkClipboard.items.isNotEmpty() && about.timestamp < InkClipboard.time) return null
+        return clips.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
+    }
+
     fun paste() {
-        val items = InkClipboard.items.ifEmpty { return }
+        val text = copiedText()
+        if (text != null || InkClipboard.items.isEmpty()) {
+            finishText()
+            onPasteText(text)
+            return
+        }
+        val items = InkClipboard.items
         val (page, x, y) = target() ?: return
         val from = InkClipboard.source
         val local = items.map { item ->
@@ -1432,6 +1465,65 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         }
         val box = RectF().also { r -> local.forEach { r.union(it.bounds) } }
         insertCopies(page, local, x - box.centerX(), y - box.centerY())
+    }
+
+    // ---- Testo incollato ----
+
+    fun paperColor(): Int = (doc.pages.getOrNull(doc.currentPage)?.meta?.tone ?: PaperTone.WHITE).paper
+
+    /** Prima quota libera nella parte inquadrata: sotto ciò che c'è già scritto. */
+    private fun freeTop(page: PageState): Float {
+        val top = max(0f, py(page, 0f))
+        val bottom = min(page.height, py(page, height.toFloat()))
+        val used = page.items.filter { it.bounds.bottom > top && it.bounds.top < bottom }.maxOfOrNull { it.bounds.bottom }
+        return used ?: top
+    }
+
+    /** Scrive [text] con la calligrafia imparata, a partire dalla pagina corrente, senza ancora inserirlo. */
+    suspend fun handText(synth: HandSynth, text: String, xh: Float, seed: Long): HandText? {
+        val page = doc.pages.getOrNull(doc.currentPage)?.takeIf { it.loaded } ?: return null
+        if (view.scale == 0f || width == 0) return null
+        val template = page.meta.template.takeIf { page.meta.pdfAsset == null }
+        val first = HandSynth.place(template, page.width, page.height, freeTop(page), xh)
+        val next = HandSynth.place(template, page.width, page.height, 0f, xh)
+        val s = store.value
+        val kind = s.pen.takeIf { it != PenKind.HIGHLIGHTER } ?: PenKind.FOUNTAIN
+        val p = s.preset(kind)
+        return withContext(handThread) {
+            val r = synth.write(text, first, next, seed)
+            val pages = r.pages.map { strokes ->
+                strokes.map { InkStroke(newItemId(), kind, p.color, p.width, p.sensitivity, p.smoothing, 0f, it, generated = true).also { i -> i.bounds } }
+            }
+            HandText(page, if (pages.first().isEmpty()) next else first, pages, r.missing)
+        }
+    }
+
+    /** Aggiunge il testo scritto a mano; se non sta nella pagina prosegue su pagine nuove. */
+    fun insertHand(t: HandText) {
+        val start = doc.pages.indexOf(t.page)
+        if (start < 0 || !t.page.loaded) return
+        clearSelection()
+        var at = start
+        t.pages.forEachIndexed { i, ink ->
+            if (i > 0) at = doc.addPage(at)
+            if (ink.isNotEmpty()) doc.append(doc.pages[at], ink)
+        }
+        store.update { it.copy(tool = Tool.LASSO) }
+        val shown = t.pages.indexOfFirst { it.isNotEmpty() }
+        if (shown > 0) view.goTo(start + shown)
+        if (shown >= 0) select(doc.pages[start + shown], t.pages[shown])
+    }
+
+    /** Aggiunge [text] come casella di testo nella parte libera della pagina corrente. */
+    fun insertText(text: String) {
+        val page = doc.pages.getOrNull(doc.currentPage)?.takeIf { it.loaded } ?: return
+        val s = store.value
+        val x = 40f
+        val item = TextItem(newItemId(), text.trimEnd(), x, min(freeTop(page) + 12f, page.height - 120f), page.width - x * 2, s.textSize, s.textColor, s.textBold)
+        clearSelection()
+        doc.append(page, listOf(item))
+        store.update { it.copy(tool = Tool.LASSO) }
+        select(page, listOf(item))
     }
 
     fun placeImage(asset: String, w: Int, h: Int) {

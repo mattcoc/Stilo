@@ -18,8 +18,8 @@ android {
         applicationId = "com.matteo.stilo"
         minSdk = 29
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.1.3"
+        versionCode = 6
+        versionName = "1.2"
         // Da dove arrivano gli aggiornamenti: le release di questo repository GitHub.
         // Chi pubblica un fork può indicare il proprio con -Pstilo.updateRepo=utente/repo, o "" per spegnerli.
         val updateRepo = if (demo) "" else providers.gradleProperty("stilo.updateRepo").getOrElse("mattcoc/Stilo")
@@ -51,6 +51,10 @@ android {
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Le librerie native si comprimono: l'APK si scarica da GitHub e il riconoscitore pesa molto.
+        jniLibs.useLegacyPackaging = true
+        // x86 a 32 bit serve solo a vecchi emulatori.
+        jniLibs.excludes += "lib/x86/**"
     }
     if (demo) {
         sourceSets {
@@ -95,6 +99,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.mlkit.digital.ink)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

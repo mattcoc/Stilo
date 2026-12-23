@@ -454,4 +454,27 @@
     <string name="press_erase_level">Pressure needed</string>
     <string name="press_erase_level_hint">If it starts erasing while you write normally, raise it. \"Test the pen\" shows how hard you press.</string>
     <string name="hand_hint">The pen scrolls the page without writing.</string>
+    <string name="script_title">Your handwriting</string>
+    <string name="script_learn">Learn my handwriting</string>
+    <string name="script_learn_hint">Stilo learns it by reading your notes on this tablet, and uses it when you paste text.</string>
+    <string name="script_status">Knows %1$d letters and signs, from %2$d words</string>
+    <string name="script_none">No readable words found yet. Write a few lines in a notebook, then close it.</string>
+    <string name="script_preparing">Getting ready to read your notes…</string>
+    <string name="script_downloading">Downloading handwriting recognition (about 20 MB)…</string>
+    <string name="script_reading">Reading your notes: page %1$d of %2$d</string>
+    <string name="script_no_model">Handwriting recognition is not available. Check your connection.</string>
+    <string name="script_retry">Try again</string>
+    <string name="script_forget">Forget my handwriting</string>
+    <string name="script_forget_body">Stilo deletes what it learned and stops learning. Your notes stay as they are.</string>
+    <string name="script_privacy">Everything happens on this tablet: your handwriting only ends up in your backups. Recognition is by Google (ML Kit), which may receive technical data about its use.</string>
+    <string name="paste_title">Paste text</string>
+    <string name="paste_as_text">As text</string>
+    <string name="paste_by_hand">In my handwriting</string>
+    <string name="paste_rewrite">Rewrite</string>
+    <string name="paste_size">Size</string>
+    <string name="paste_empty">There is nothing to paste</string>
+    <string name="paste_missing">Never seen in your notes, left blank: %1$s</string>
+    <string name="paste_long">Long text: only the first %1$d characters are written by hand</string>
+    <string name="paste_intro">Stilo can write this text in your handwriting. It learns it from your notes, with no forms to fill in.</string>
+    <string name="paste_few">Stilo needs a few more handwritten notes to learn your handwriting.</string>
 </resources>

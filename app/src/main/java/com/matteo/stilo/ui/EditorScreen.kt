@@ -131,6 +131,7 @@ fun EditorScreen(
             onHost(null, host)
             host.release()
             doc.close(app.scope)
+            app.hand.scan()
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
@@ -146,6 +147,7 @@ fun EditorScreen(
     var busy by remember { mutableStateOf<String?>(null) }
     var paperFor by remember { mutableStateOf<PageState?>(null) }
     var renaming by remember { mutableStateOf(false) }
+    var pasting by remember { mutableStateOf<String?>(null) }
 
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -266,6 +268,7 @@ fun EditorScreen(
     SideEffect {
         host.setColors(scheme.background.toArgb(), scheme.outline.toArgb(), scheme.primary.toArgb(), scheme.surface.toArgb())
         host.onCanvasTouched = { if (panel) panel = false }
+        host.onPasteText = { text -> if (text == null) message(str(R.string.paste_empty)) else pasting = text }
     }
 
     Column(Modifier.fillMaxSize().background(scheme.background)) {
@@ -374,6 +377,7 @@ fun EditorScreen(
             paperFor = null
         }
     }
+    pasting?.let { text -> PasteTextDialog(app, host, text) { pasting = null; host.reclaimFocus() } }
     busy?.let { BusyOverlay(it) }
 }
 
@@ -432,6 +436,7 @@ private fun TopBar(
         Box {
             ToolButton(StiloIcons.More, str(R.string.more)) { more = true }
             Menu(more, { more = false }) {
+                MenuItem(str(R.string.paste), StiloIcons.Paste) { more = false; host.paste() }
                 MenuItem(str(R.string.change_paper), StiloIcons.Paper, enabled = page?.meta?.pdfAsset == null) { more = false; onPaper() }
                 MenuItem(str(R.string.insert_pdf_pages), StiloIcons.PdfFile) { more = false; onInsertPdf() }
                 MenuItem(str(R.string.fullscreen), StiloIcons.Expand) { more = false; onFocus() }

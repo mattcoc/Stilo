@@ -453,4 +453,27 @@
     <string name="press_erase_level">Forza necessaria</string>
     <string name="press_erase_level_hint">Se cancella mentre scrivi normalmente, alzala. Quanto premi lo vedi in \"Prova la penna\".</string>
     <string name="hand_hint">La penna scorre la pagina senza scrivere.</string>
+    <string name="script_title">La tua scrittura</string>
+    <string name="script_learn">Impara la mia scrittura</string>
+    <string name="script_learn_hint">Stilo la impara leggendo le tue note su questo tablet e la usa quando incolli un testo.</string>
+    <string name="script_status">Conosce %1$d lettere e segni, da %2$d parole</string>
+    <string name="script_none">Nessuna parola leggibile, per ora. Scrivi qualche riga in un quaderno e poi chiudilo.</string>
+    <string name="script_preparing">Mi preparo a leggere le tue note…</string>
+    <string name="script_downloading">Scarico il riconoscimento della scrittura (circa 20 MB)…</string>
+    <string name="script_reading">Leggo le tue note: pagina %1$d di %2$d</string>
+    <string name="script_no_model">Il riconoscimento della scrittura non è disponibile. Controlla la connessione.</string>
+    <string name="script_retry">Riprova</string>
+    <string name="script_forget">Dimentica la mia scrittura</string>
+    <string name="script_forget_body">Stilo cancella ciò che ha imparato e smette di imparare. Le note restano come sono.</string>
+    <string name="script_privacy">Succede tutto sul tablet: la tua scrittura finisce solo nei tuoi backup. Il riconoscimento è di Google (ML Kit), che può ricevere dati tecnici sul suo uso.</string>
+    <string name="paste_title">Incolla testo</string>
+    <string name="paste_as_text">Come testo</string>
+    <string name="paste_by_hand">Con la mia scrittura</string>
+    <string name="paste_rewrite">Riscrivi</string>
+    <string name="paste_size">Grandezza</string>
+    <string name="paste_empty">Non c\'è niente da incollare</string>
+    <string name="paste_missing">Mai visti nelle tue note, restano vuoti: %1$s</string>
+    <string name="paste_long">Testo lungo: a mano si scrivono solo i primi %1$d caratteri</string>
+    <string name="paste_intro">Stilo può scrivere questo testo con la tua scrittura. La impara dalle tue note, senza fogli da compilare.</string>
+    <string name="paste_few">A Stilo serve ancora qualche nota scritta a mano per imparare la tua scrittura.</string>
 </resources>

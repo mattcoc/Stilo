@@ -35,7 +35,6 @@ import com.matteo.stilo.data.SettingsStore
 import com.matteo.stilo.data.ShapeKind
 import com.matteo.stilo.data.Tool
 import com.matteo.stilo.editor.EditorHost
-import com.matteo.stilo.editor.InkClipboard
 import com.matteo.stilo.R
 import com.matteo.stilo.str
 
@@ -298,8 +297,7 @@ private fun TextOptions(store: SettingsStore, host: EditorHost) {
 
 @Composable
 private fun LassoOptions(host: EditorHost) {
-    val can = InkClipboard.items.isNotEmpty()
-    ToolButton(StiloIcons.Paste, str(R.string.paste), enabled = can) { host.paste() }
+    ToolButton(StiloIcons.Paste, str(R.string.paste)) { host.paste() }
     Hint(str(R.string.lasso_hint))
 }
 

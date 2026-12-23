@@ -18,6 +18,7 @@ L'interfaccia è in italiano, inglese e russo: segue la lingua del tablet, oppur
 - Riconoscimento delle forme: fermati a fine tratto e linee, triangoli, quadrilateri ed ellissi diventano perfetti.
 - Gomma a tratto intero o precisa. **Premi forte per cancellare**: mentre scrivi, schiaccia la punta e la penna diventa gomma finché non la alzi (la forza necessaria si regola). Lazo per selezionare, spostare, copiare e duplicare, annulla e ripeti.
 - Caselle di testo, immagini e puntatore laser.
+- **La tua scrittura**: se vuoi, Stilo impara come scrivi leggendo le note che hai già, senza fogli da compilare. Quando incolli un testo copiato altrove lo può riscrivere con la tua calligrafia, sulle righe del foglio. Più scrivi, più ti somiglia. Si accende nelle impostazioni.
 - **Lente**: una finestra ingrandita in basso per scrivere in piccolo con calligrafia grande.
 - Pulsanti della penna configurabili (gomma o lazo finché premuto, alterna penna e gomma, annulla), blocco del palmo e scrittura anche con il dito.
 
@@ -77,12 +78,12 @@ Ogni push su `main` viene compilato e testato da GitHub Actions; l'APK di debug 
 
 ## Com'è fatto
 
-Kotlin e Jetpack Compose per l'interfaccia, [AndroidX Ink](https://developer.android.com/jetpack/androidx/releases/ink) per il disegno dei tratti a bassa latenza, `PdfRenderer` per i PDF, OkHttp e WorkManager per Nextcloud.
+Kotlin e Jetpack Compose per l'interfaccia, [AndroidX Ink](https://developer.android.com/jetpack/androidx/releases/ink) per il disegno dei tratti a bassa latenza, `PdfRenderer` per i PDF, [ML Kit](https://developers.google.com/ml-kit/vision/digital-ink-recognition) per leggere la scrittura, OkHttp e WorkManager per Nextcloud.
 
 ```
 app/src/main/java/com/matteo/stilo/
 ├── data/     modello dei quaderni, salvataggio, backup, Nextcloud, importazione da Notein
-├── ink/      motore dell'inchiostro, disegno delle pagine, riconoscimento delle forme
+├── ink/      motore dell'inchiostro, disegno delle pagine, riconoscimento delle forme, scrittura imparata
 ├── editor/   superficie di scrittura, documento, lente, testo dei PDF
 └── ui/       schermate in Compose: libreria, editor, strumenti, finestre
 ```
@@ -93,7 +94,9 @@ I testi dell'interfaccia sono in `app/src/main/res/values/strings.xml` (inglese,
 
 ## Privacy
 
-Stilo usa internet solo per due cose: il backup su Nextcloud, verso il server che inserisci tu, e il controllo degli aggiornamenti, che legge le release di questo repository su GitHub e si può spegnere. Non ci sono statistiche, pubblicità o tracciamenti. La password di Nextcloud è cifrata con una chiave del sistema Android e non finisce nei backup di Google.
+Stilo usa internet solo per il backup su Nextcloud, verso il server che inserisci tu, per il controllo degli aggiornamenti, che legge le release di questo repository su GitHub e si può spegnere, e per la scrittura imparata, se la accendi. Stilo non raccoglie statistiche e non ha pubblicità o tracciamenti. La password di Nextcloud è cifrata con una chiave del sistema Android e non finisce nei backup di Google.
+
+La scrittura si impara sul dispositivo: le note e la calligrafia non vengono inviate a nessuno e finiscono solo nei tuoi backup. Per leggere le parole Stilo usa ML Kit di Google, un componente non libero, che si avvia solo se accendi la funzione: la prima volta scarica il modello della lingua (circa 20 MB) e può inviare a Google dati tecnici sul suo funzionamento. "Dimentica la mia scrittura" cancella tutto ciò che è stato imparato.
 
 ## Contribuire
 
