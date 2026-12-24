@@ -238,6 +238,26 @@ class HandwritingTest {
     }
 
     @Test
+    fun `la punta di un tratto resta alla sua lettera`() {
+        // Succede davvero: in «1789» la fine della base dell'1 passava al 7 e tornava fuori come un puntino.
+        val one = listOf("0,-1.2 .35,-1.5 .35,0", "0,0 .95,-.05")
+        val seven = listOf("0,-1.4 .9,-1.4 .3,0")
+        for (seed in 1..60) for (gap in listOf(0.7f, 0.8f, 0.9f, 1f, 1.1f)) {
+            val rnd = Random(seed)
+            val strokes = one.map { polyline(it, 0f, 0f, rnd) } + seven.map { polyline(it, gap * xh, 0f, rnd) }
+            val owner = HandSplit.split(strokes, "17", xh, 0f)!!.owner
+            for ((k, own) in owner.withIndex()) {
+                var from = 0
+                for (i in 1..own.size) if (i == own.size || own[i] != own[from]) {
+                    val long = (from + 1 until i).sumOf { j -> hypot(strokes[k][j * s] - strokes[k][j * s - s], strokes[k][j * s + 1] - strokes[k][j * s - s + 1]).toDouble() } / xh
+                    assertTrue("seme $seed, distanza $gap, tratto $k: pezzo di $long", long > 0.15)
+                    from = i
+                }
+            }
+        }
+    }
+
+    @Test
     fun `una mano vuota non scrive ma non si rompe`() {
         val r = HandSynth(HandStyle()).write("ciao\n\nmondo", sheet, sheet, 1)
         assertTrue(r.pages.flatten().isEmpty())

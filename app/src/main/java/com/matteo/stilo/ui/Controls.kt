@@ -226,7 +226,7 @@ fun WidthButton(width: Float, color: Color, selected: Boolean, onClick: () -> Un
 }
 
 /** Spessore in millimetri reali sul foglio. */
-fun mm(points: Float): String = "%.1f mm".format(java.util.Locale.ITALY, points * 25.4f / 72f)
+fun mm(points: Float): String = "%.1f mm".format(java.util.Locale.getDefault(), points * 25.4f / 72f)
 
 @Composable
 fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, text: String, steps: Int = 0, onChange: (Float) -> Unit) {

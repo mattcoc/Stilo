@@ -72,6 +72,8 @@ object HandSplit {
     private const val TOUCH = 0.18f
     /** Puntini e trattini volano via, ma non più di così. */
     private const val MARK_REACH = 1.2f
+    /** Un pezzo di tratto più corto di così non è una lettera: è la punta di quella accanto. */
+    private const val CRUMB = 0.15f
 
     private val priors: Map<Char, Prior> = HashMap<Char, Prior>().apply {
         fun x(c: Char, w: Float, len: Float) = put(c, Prior(w, 1f, 0f, len))
@@ -352,11 +354,32 @@ object HandSplit {
             var last = own.firstOrNull { it >= 0 } ?: 0
             for (i in own.indices) if (own[i] < 0) own[i] = last else last = own[i]
         }
+        for (k in main) giveBack(strokes[k], owner[k], xh) { c -> main.sumOf { q -> owner[q].count { it == c } } }
 
         assign(marks.filter { it.dot }, text, lefts, rights, ::hasMark, owner)
         assign(marks.filter { it.bar && !it.dot }, text, lefts, rights, ::hasBar, owner)
         assign(marks.filter { !it.bar && !it.dot }, text, lefts, rights, { true }, owner)
         return Split(owner, costs, forms.toList(), tops, bottoms)
+    }
+
+    /**
+     * Se il taglio cade quasi in fondo a un tratto, la sua punta passa alla lettera accanto e, riscritta da
+     * sola, sembra un puntino: torna alla lettera da cui viene. [ink] conta i punti di una lettera, che non
+     * deve restare vuota.
+     */
+    private fun giveBack(stroke: FloatArray, own: IntArray, xh: Float, ink: (Int) -> Int) {
+        var a = 0
+        while (a < own.size) {
+            var b = a + 1
+            var long = 0f
+            while (b < own.size && own[b] == own[a]) {
+                long += hypot(stroke[b * S] - stroke[b * S - S], stroke[b * S + 1] - stroke[b * S - S + 1])
+                b++
+            }
+            val near = own.getOrNull(a - 1) ?: own.getOrNull(b)
+            if (near != null && long < CRUMB * xh && ink(own[a]) > b - a) own.fill(near, a, b)
+            a = b
+        }
     }
 
     private fun assign(marks: List<Marks>, text: String, left: FloatArray, right: FloatArray, wants: (Char) -> Boolean, owner: List<IntArray>) {
