@@ -1,3 +1,4 @@
 <paths>
     <cache-path name="export" path="export/" />
+    <cache-path name="scan" path="scan/" />
 </paths>

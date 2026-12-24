@@ -77,7 +77,7 @@ class MagnifierView(context: Context, private val doc: NoteDocument, private val
     fun place(p: PageState, x: Float, y: Float, reveal: Boolean = true) {
         page = p
         doc.load(p)
-        boxW = boxW.coerceIn(p.width * MIN_FRACTION, p.width)
+        boxW = boxW.coerceIn(p.meta.span * MIN_FRACTION, p.meta.span)
         boxX = x.coerceIn(0f, max(0f, p.width - boxW))
         boxY = y.coerceIn(0f, max(0f, p.height - boxH))
         changed(reveal)
@@ -87,7 +87,7 @@ class MagnifierView(context: Context, private val doc: NoteDocument, private val
         val p = page ?: return
         val cx = boxX + boxW / 2
         val cy = boxY + boxH / 2
-        boxW = w.coerceIn(p.width * MIN_FRACTION, p.width)
+        boxW = w.coerceIn(p.meta.span * MIN_FRACTION, p.meta.span)
         place(p, cx - boxW / 2, cy - boxH / 2)
         lineStart = lineStart.coerceAtMost(max(0f, p.width - boxW))
     }
@@ -95,6 +95,13 @@ class MagnifierView(context: Context, private val doc: NoteDocument, private val
     /** Imposta la larghezza senza spostare nulla: si usa prima di [place]. */
     fun setWidthQuietly(w: Float) {
         boxW = w
+    }
+
+    /** Il foglio infinito si è allargato: il riquadro resta sulle stesse parole. */
+    fun shift(dx: Float, dy: Float) {
+        val p = page ?: return
+        lineStart += dx
+        place(p, boxX + dx, boxY + dy, reveal = false)
     }
 
     fun moveBy(dx: Float, dy: Float) {
@@ -172,7 +179,7 @@ class MagnifierView(context: Context, private val doc: NoteDocument, private val
         if (region.intersect(0f, 0f, p.width, p.height)) {
             renderer.drawPaper(canvas, p.meta, region)
             pdf?.let { (bmp, src) -> canvas.drawBitmap(bmp, null, src, bitmapPaint) }
-            renderer.drawItems(canvas, p.meta, p.items, region, p.hidden)
+            renderer.drawItems(canvas, p.meta, p.items, region, p.hidden, p.tapes)
             overlay.draft?.let { (dp, s) -> if (dp === p) renderer.drawItems(canvas, p.meta, listOf(s), null) }
         }
         canvas.restore()

@@ -1,0 +1,21 @@
+<svg width="40" height="64" viewBox="0 0 40 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Penna/Stilografica">
+<path id="pennino" d="M20 1C20.9 5 26.8 9.8 26.8 14.6C26.8 16.6 26 17.8 25.4 19H14.6C14 17.8 13.2 16.6 13.2 14.6C13.2 9.8 19.1 5 20 1Z" fill="#F3C75F"/>
+<path id="pennino ombra" d="M20 1C20.9 5 26.8 9.8 26.8 14.6C26.8 16.6 26 17.8 25.4 19H20V1Z" fill="#8A5A00" fill-opacity="0.34"/>
+<path id="taglio" d="M19.45 8H20.55V14H19.45V8Z" fill="#5A3D06"/>
+<path id="foro" d="M18.5 14.4C18.5 14.0022 18.658 13.6206 18.9393 13.3393C19.2206 13.058 19.6022 12.9 20 12.9C20.3978 12.9 20.7794 13.058 21.0607 13.3393C21.342 13.6206 21.5 14.0022 21.5 14.4C21.5 14.7978 21.342 15.1793 21.0607 15.4607C20.7794 15.742 20.3978 15.9 20 15.9C19.6022 15.9 19.2206 15.742 18.9393 15.4607C18.658 15.1793 18.5 14.7978 18.5 14.4Z" fill="#5A3D06"/>
+<path id="ink punta" d="M20 1C20.47 3.08 22.29 5.38 23.93 7.78C21.31 6.71333 18.69 6.71333 16.07 7.78C17.71 5.38 19.53 3.08 20 1Z" fill="#1A1F33"/>
+<path id="punta luce" d="M20 1C19.6 2.8 18.2 4.8 16.8 6.9L18.6 6.6C19.3 5 19.8 3.4 20 1Z" fill="white" fill-opacity="0.35"/>
+<path id="punta bordo" d="M20 1C20.47 3.08 22.29 5.38 23.93 7.78C21.31 6.71333 18.69 6.71333 16.07 7.78C17.71 5.38 19.53 3.08 20 1Z" stroke-width="0.8" stroke-linejoin="round" stroke="white" stroke-opacity="0.5"/>
+<path id="impugnatura" d="M14.5 20C14.5 19.3333 14.8333 19 15.5 19H24.5C25.1667 19 25.5 19.3333 25.5 20L26.75 27H13.25L14.5 20Z" fill="#56607F"/>
+<path id="impugnatura luce" d="M16.04 19.4H18.24L17.84 27H15.14L16.04 19.4Z" fill="white" fill-opacity="0.28"/>
+<path id="impugnatura ombra" d="M22.2 19.4H25.5L26.75 27H22.7L22.2 19.4Z" fill="#0B1020" fill-opacity="0.28"/>
+<path id="ink anello" d="M12.65 28.2C12.65 27.6667 12.9167 27.4 13.45 27.4H26.55C27.0833 27.4 27.35 27.6667 27.35 28.2V31H12.65V28.2Z" fill="#1A1F33"/>
+<path id="anello luce" d="M14.71 27.4H17.65V31H14.71V27.4Z" fill="white" fill-opacity="0.38"/>
+<path id="anello ombra" d="M22.94 27.4H27.35V31H22.94V27.4Z" fill="#0B1020" fill-opacity="0.2"/>
+<path id="anello bordo" d="M12.65 28.2C12.65 27.6667 12.9167 27.4 13.45 27.4H26.55C27.0833 27.4 27.35 27.6667 27.35 28.2V31H12.65V28.2Z" stroke-width="0.8" stroke-linejoin="round" stroke="white" stroke-opacity="0.3"/>
+<path id="fusto" d="M12.25 31H27.75V64H12.25V31Z" fill="#4A5BA8"/>
+<path id="fusto luce" d="M14.42 31H17.52V64H14.42V31Z" fill="white" fill-opacity="0.3"/>
+<path id="fusto ombra" d="M23.1 31H27.75V64H23.1V31Z" fill="#0B1020" fill-opacity="0.26"/>
+</g>
+</svg>

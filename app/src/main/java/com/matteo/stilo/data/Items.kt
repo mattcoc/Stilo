@@ -30,6 +30,30 @@ enum class PenKind(@StringRes private val res: Int) {
     val label: String get() = str(res)
 }
 
+/** Come si disegna il contorno di una forma. */
+@Serializable
+enum class LineStyle(@StringRes private val res: Int) {
+    SOLID(R.string.line_solid), DASHED(R.string.line_dashed), DOTTED(R.string.line_dotted);
+
+    val label: String get() = str(res)
+}
+
+/** Quanto è coperto l'interno di una forma chiusa; [alpha] è la sua opacità. */
+@Serializable
+enum class ShapeFill(@StringRes private val res: Int, val alpha: Int) {
+    NONE(R.string.fill_none, 0), LIGHT(R.string.fill_light, 0x40), FULL(R.string.fill_full, 0xFF);
+
+    val label: String get() = str(res)
+
+    /** Il colore dell'interno per un contorno di colore [color], di cui conserva la trasparenza. */
+    fun of(color: Int): Int = if (this == NONE) 0 else (color and 0x00FFFFFF) or ((color ushr 24) * alpha / 255 shl 24)
+
+    companion object {
+        /** L'opzione da cui è nato il riempimento [fill] di un contorno di colore [color]. */
+        fun from(fill: Int, color: Int) = entries.first { it.of(color) ushr 24 >= fill ushr 24 || it == FULL }
+    }
+}
+
 /** Contenuto di una pagina. Gli elementi sono immutabili: ogni modifica ne crea uno nuovo. */
 sealed interface PageItem {
     val id: Long
@@ -44,7 +68,8 @@ sealed interface PageItem {
  * Un tratto di penna. [points] contiene gruppi di [STRIDE] valori: x, y, tempo (ms), pressione
  * (-1 se non disponibile). Se [shape] è vero i punti sono i vertici di una figura geometrica
  * a spessore costante. [generated] distingue i tratti scritti da Stilo con la calligrafia imparata:
- * non si usano per imparare, altrimenti Stilo copierebbe sé stesso.
+ * non si usano per imparare, altrimenti Stilo copierebbe sé stesso. [style] e [fill] (0 = vuota) valgono
+ * per le figure; [tape] è un nastro, che copre ciò che ha sotto finché non lo si tocca.
  */
 class InkStroke(
     override val id: Long,
@@ -59,6 +84,9 @@ class InkStroke(
     val closed: Boolean = false,
     prebuilt: Path? = null,
     val generated: Boolean = false,
+    val style: LineStyle = LineStyle.SOLID,
+    val fill: Int = 0,
+    val tape: Boolean = false,
 ) : PageItem {
     val count: Int get() = points.size / STRIDE
     fun x(i: Int) = points[i * STRIDE]
@@ -81,7 +109,15 @@ class InkStroke(
         points: FloatArray = this.points,
         prebuilt: Path? = null,
         closed: Boolean = this.closed,
-    ) = InkStroke(id, kind, color, size, sensitivity, smoothing, unitCm, points, shape, closed, prebuilt, generated)
+        style: LineStyle = this.style,
+        fill: Int = this.fill,
+    ) = InkStroke(
+        id, kind, color, size, sensitivity, smoothing, unitCm, points, shape, closed, prebuilt, generated,
+        style, if (closed) fill else 0, tape,
+    )
+
+    /** Freccia: l'asta va da 0 a 1, poi le due alette tornano sulla punta. Tratteggiata, resta intera la punta. */
+    val isArrow: Boolean get() = shape && !closed && count == 5 && x(1) == x(3) && y(1) == y(3)
 
     override fun transformed(m: Matrix, scale: Float, degrees: Float): PageItem {
         val xy = FloatArray(count * 2) { points[(it / 2) * STRIDE + it % 2] }

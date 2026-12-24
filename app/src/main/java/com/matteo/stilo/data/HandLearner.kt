@@ -1,30 +1,14 @@
 package com.matteo.stilo.data
 
 import android.content.Context
-import android.net.ConnectivityManager
 import android.util.AtomicFile
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.google.android.gms.tasks.Task
-import com.google.mlkit.common.MlKit
-import com.google.mlkit.common.model.DownloadConditions
-import com.google.mlkit.common.model.RemoteModelManager
-import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognition
-import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModel
-import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModelIdentifier
-import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOptions
-import com.google.mlkit.vision.digitalink.recognition.Ink
-import com.google.mlkit.vision.digitalink.recognition.RecognitionContext
-import com.google.mlkit.vision.digitalink.recognition.WritingArea
 import com.matteo.stilo.ink.HandReader
 import com.matteo.stilo.ink.HandSynth
-import com.matteo.stilo.ink.InkRecognizer
 import java.io.File
-import java.util.Locale
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +16,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -44,8 +27,9 @@ import kotlinx.serialization.json.Json
  * la funzione è accesa: prima di allora non parte nulla e non si scarica nulla.
  */
 class HandLearner(
-    private val context: Context,
+    context: Context,
     private val repo: Repository,
+    private val recognizer: HandRecognizer,
     private val settings: SettingsStore,
     private val scope: CoroutineScope,
 ) {
@@ -132,8 +116,7 @@ class HandLearner(
             } catch (e: Throwable) {
                 // Anche gli Error: un guasto del riconoscitore non deve mai impedire di aprire le note.
                 Log.w("Stilo", "Apprendimento della scrittura interrotto", e)
-                val net = context.getSystemService(ConnectivityManager::class.java)
-                state = State.Failed(net.activeNetwork == null, e.message ?: e.javaClass.simpleName)
+                state = State.Failed(recognizer.offline, e.message ?: e.javaClass.simpleName)
             }
         }
     }
@@ -154,24 +137,13 @@ class HandLearner(
 
         // La prima volta il riconoscitore ci mette qualche secondo solo per capire che cosa gli serve.
         state = State.Preparing
-        val model = model() ?: throw IllegalStateException("Lingua non riconosciuta")
-        val models = RemoteModelManager.getInstance()
-        if (!models.isModelDownloaded(model).await()) {
-            state = State.Downloading
-            models.download(model, DownloadConditions.Builder().build()).await()
-        }
-        val reader = DigitalInkRecognition.getClient(DigitalInkRecognizerOptions.builder(model).build())
-        try {
-            val recognizer = InkRecognizer { strokes, w, h ->
-                val hint = RecognitionContext.builder().setPreContext("").setWritingArea(WritingArea(w.coerceAtLeast(1f), h.coerceAtLeast(1f))).build()
-                reader.recognize(ink(strokes), hint).await().candidates.map { it.text }
-            }
+        recognizer.use({ state = State.Downloading }) { reader ->
             var current = style
             for ((i, t) in todo.withIndex()) {
                 state = State.Reading(i, todo.size)
                 val items = repo.loadPage(t.notebook, t.page)
                 if (!items.isNullOrEmpty()) {
-                    val words = withContext(work) { HandReader.learn(items, t.key, current, recognizer) }
+                    val words = withContext(work) { HandReader.learn(items, t.key, current, reader) }
                     current = current.with(t.key, words)
                 }
                 seen[t.key] = t.stamp
@@ -181,8 +153,6 @@ class HandLearner(
             }
             current = withContext(work) { current.refined() }
             keep(current, seen)
-        } finally {
-            reader.close()
         }
     }
 
@@ -209,46 +179,11 @@ class HandLearner(
         }
     }
 
-    private fun model(): DigitalInkRecognitionModel? {
-        MlKit.initialize(context)
-        val locale: Locale = context.resources.configuration.locales[0]
-        val id = listOf(locale.toLanguageTag(), locale.language, "en-US").firstNotNullOfOrNull {
-            runCatching { DigitalInkRecognitionModelIdentifier.fromLanguageTag(it) }.getOrNull()
-        } ?: return null
-        return DigitalInkRecognitionModel.builder(id).build()
-    }
-
-    private fun ink(strokes: List<FloatArray>): Ink {
-        val ink = Ink.builder()
-        var clock = 0L
-        for (p in strokes) {
-            val s = Ink.Stroke.builder()
-            for (i in 0 until p.size / InkStroke.STRIDE) {
-                val o = i * InkStroke.STRIDE
-                s.addPoint(Ink.Point.create(p[o], p[o + 1], clock + (p[o + 2] - p[2]).toLong()))
-            }
-            clock += (p[p.size - 2] - p[2]).toLong() + 120
-            ink.addStroke(s.build())
-        }
-        return ink.build()
-    }
-
     companion object {
         const val FILE_NAME = "handwriting.bin"
         private const val START_DELAY = 4000L
         private const val MANY_PAGES = 150
         private const val FEW_PAGES = 12
         private const val SAVE_EVERY = 5
-    }
-}
-
-private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { c ->
-    addOnCompleteListener { t ->
-        val e = t.exception
-        when {
-            e != null -> c.resumeWithException(e)
-            t.isCanceled -> c.cancel()
-            else -> c.resume(t.result)
-        }
     }
 }

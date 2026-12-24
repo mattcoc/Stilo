@@ -1,6 +1,14 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFD84D" android:pathData="M44,26h20v5h-20z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M44,31h20c0,10 7,17 7,27c0,9 -9,15 -17,27c-8,-12 -17,-18 -17,-27c0,-10 7,-17 7,-27z" />
-    <path android:strokeColor="#2743C9" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M54,62V82" />
-    <path android:fillColor="#2743C9" android:pathData="M54,57m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0" />
+    <path android:strokeColor="#FFD84D" android:strokeWidth="4.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M31 75.2C34 65 41 64.4 40 72C39.3 78.6 45 80.8 49.8 77.4" />
+    <group android:translateX="50.5" android:translateY="77.5" android:rotation="27" android:scaleX="0.9" android:scaleY="0.9">
+        <path android:fillColor="#14226E" android:pathData="M-10-62H10L12-130H-12Z" />
+        <path android:fillColor="#FFFFFF" android:fillAlpha="0.2" android:pathData="M-6.6-62H-2.6L-3.2-130H-8Z" />
+        <path android:fillColor="#0A1240" android:fillAlpha="0.45" android:pathData="M4-62H10L12-130H4.8Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M0 0C-5.2-13-17-20.5-17-33.5C-17-43.5-9-48-9-57H9C9-48 17-43.5 17-33.5C17-20.5 5.2-13 0 0Z" />
+        <path android:fillColor="#C9D3FA" android:pathData="M0 0V-57H9C9-48 17-43.5 17-33.5C17-20.5 5.2-13 0 0Z" />
+        <path android:fillColor="#2743C9" android:pathData="M-1.1-31H1.1V-7A1.1 1.1 0 0 1-1.1-7Z" />
+        <path android:fillColor="#2743C9" android:pathData="M-4.3-32A4.3 4.3 0 1 1 4.3-32A4.3 4.3 0 1 1-4.3-32Z" />
+        <path android:fillColor="#FFD84D" android:pathData="M-11-61.5A1.5 1.5 0 0 1-9.5-63H9.5A1.5 1.5 0 0 1 11-61.5V-58A1.5 1.5 0 0 1 9.5-56.5H-9.5A1.5 1.5 0 0 1-11-58Z" />
+        <path android:fillColor="#E3A91F" android:pathData="M3.5-63H9.5A1.5 1.5 0 0 1 11-61.5V-58A1.5 1.5 0 0 1 9.5-56.5H3.5Z" />
+    </group>
 </vector>

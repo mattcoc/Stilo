@@ -10,11 +10,14 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.Rect
+import android.graphics.PointF
 import android.graphics.RectF
+import android.util.SizeF
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.view.View
+import com.matteo.stilo.data.InkStroke
 import com.matteo.stilo.data.PageItem
 import com.matteo.stilo.ink.PageRenderer
 import java.util.concurrent.ExecutorService
@@ -49,10 +52,14 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
 
     private class Layer(val scale: Float) {
         val tiles = HashMap<PageState, HashMap<Int, Tile>>()
-        fun get(p: PageState, col: Int, row: Int) = tiles[p]?.get(row * 4096 + col)
+        fun get(p: PageState, col: Int, row: Int) = tiles[p]?.get(key(col, row))
         fun obtain(p: PageState, col: Int, row: Int) =
-            tiles.getOrPut(p) { HashMap() }.getOrPut(row * 4096 + col) { Tile(p, col, row) }
+            tiles.getOrPut(p) { HashMap() }.getOrPut(key(col, row)) { Tile(p, col, row) }
+        fun remove(t: Tile) = tiles[t.page]?.remove(key(t.col, t.row))
         fun all() = tiles.values.asSequence().flatMap { it.values.asSequence() }
+
+        /** Righe e colonne possono essere negative, nei fogli cresciuti verso l'alto o a sinistra. */
+        private fun key(col: Int, row: Int) = row * 8192 + col
     }
 
     private val density = resources.displayMetrics.density
@@ -133,12 +140,13 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
     private val minScale: Float
         get() {
             val p = doc.pages.getOrNull(doc.currentPage) ?: return fitScale * 0.5f
-            return min(fitScale * 0.5f, (height - 2 * margin) / p.height * 0.6f).coerceAtLeast(0.05f)
+            val whole = min((height - 2 * margin) / p.height * 0.6f, if (p.meta.endless) width / p.width * 0.9f else Float.MAX_VALUE)
+            return min(fitScale * 0.5f, whole).coerceAtLeast(0.05f)
         }
     private val maxScale: Float get() = max(fitScale * 6f, 12f)
 
     /** Zoom che rende [p] larga quanto lo schermo, in qualsiasi orientamento. */
-    private fun pageFitScale(p: PageState) = (width / p.width).coerceIn(0.05f, maxScale)
+    private fun pageFitScale(p: PageState) = (width / p.meta.span).coerceIn(0.05f, maxScale)
 
     /** Pagina adattata con il doppio tocco: resta adattata anche ruotando il tablet, finché non si zooma o scorre. */
     private var fittedPage: PageState? = null
@@ -276,8 +284,12 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
     fun goTo(index: Int, animate: Boolean = true) {
         val p = doc.pages.getOrNull(index) ?: return
         fittedPage = null
-        val target = margin - p.top * scale
+        // Un foglio infinito si riapre dove lo si era lasciato, o al centro se è nuovo.
+        val at = if (p.meta.endless) p.focus ?: PointF(p.width / 2, p.height / 2) else null
+        val target = if (at == null) margin - p.top * scale else (height - bottomInset) / 2f - (p.top + at.y) * scale
+        val toX = if (at != null) width / 2f - (p.left + at.x) * scale else if (p.width * scale <= width) width / 2f else tx
         if (!animate || width == 0) {
+            tx = toX
             ty = target
             moved()
             settle()
@@ -286,7 +298,8 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
         val from = ty
         // Salti lunghi: si parte già vicino alla meta per non attraversare tutto il documento.
         val start = if (abs(target - from) > 2.5f * height) target + (if (target < from) 1 else -1) * height else from
-        animateTo(220) { f -> setOffset(tx, start + (target - start) * f) }
+        val fromX = tx
+        animateTo(220) { f -> setOffset(fromX + (toX - fromX) * f, start + (target - start) * f) }
     }
 
     /** Porta in vista il riquadro [r] della pagina [p], a circa un terzo dell'altezza libera. */
@@ -324,7 +337,7 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
         val x0 = tx
         val y0 = ty
         val s1 = pageFitScale(p)
-        val x1 = width / 2f - (p.left + p.width / 2) * s1
+        val x1 = if (p.meta.endless) x - (x - x0) / s0 * s1 else width / 2f - (p.left + p.width / 2) * s1
         val y1 = y - (y - y0) / s0 * s1
         zooming = true
         animateTo(240) { f ->
@@ -333,7 +346,7 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
             ty = y0 + (y1 - y0) * f
             moved()
         }
-        fittedPage = p
+        fittedPage = p.takeIf { !it.meta.endless }
     }
 
     private var animator: android.animation.ValueAnimator? = null
@@ -350,6 +363,9 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
             start()
         }
     }
+
+    /** La vista si sta muovendo da sola o la si sta ingrandendo. */
+    val moving: Boolean get() = zooming || animator?.isRunning == true
 
     fun stopAnimation() {
         animator?.cancel()
@@ -371,6 +387,9 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
         zooming = false
         tx = tx.roundToInt().toFloat()
         ty = ty.roundToInt().toFloat()
+        doc.pages.getOrNull(doc.currentPage)?.takeIf { it.meta.endless }?.let {
+            it.focus = PointF((width / 2f - pageLeft(it)) / scale, ((height - bottomInset) / 2f - pageTop(it)) / scale)
+        }
         if (abs(layer.scale / scale - 1f) > 1e-4f) {
             previous?.let(::dispose)
             previous = layer
@@ -392,17 +411,21 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
         for (i in range) {
             val p = doc.pages[i]
             val aligned = abs(r - 1f) < 1e-4f
-            val ox = if (aligned) pageLeft(p).roundToInt().toFloat() else pageLeft(p)
-            val oy = if (aligned) pageTop(p).roundToInt().toFloat() else pageTop(p)
+            val tileX = pageLeft(p) + p.tileX * scale
+            val tileY = pageTop(p) + p.tileY * scale
+            val ox = if (aligned) tileX.roundToInt().toFloat() else tileX
+            val oy = if (aligned) tileY.roundToInt().toFloat() else tileY
+            val l = ox - p.tileX * scale
+            val t = oy - p.tileY * scale
             val w = p.width * scale
             val h = p.height * scale
             shadowPaint.color = p.meta.tone.paper
-            canvas.drawRect(ox, oy, ox + w, oy + h, shadowPaint)
+            canvas.drawRect(l, t, l + w, t + h, shadowPaint)
 
             canvas.save()
-            canvas.clipRect(ox, oy, ox + w, oy + h)
+            canvas.clipRect(l, t, l + w, t + h)
             val complete = eachSlot(p, layer.scale, 0f) { col, row -> layer.get(p, col, row)?.bitmap != null }
-            if (!complete) drawFallback(canvas, p, ox, oy)
+            if (!complete) drawFallback(canvas, p, l, t)
             eachSlot(p, layer.scale, 0f) { col, row ->
                 layer.get(p, col, row)?.let { t ->
                     t.used = frame
@@ -425,12 +448,12 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
             canvas.save()
             canvas.translate(ox, oy)
             canvas.scale(scale, scale)
-            p.sincePreview.forEach { uiRenderer.drawItem(canvas, it, p.meta.tone.dark) }
+            p.sincePreview.forEach { uiRenderer.drawItem(canvas, it, p.meta.tone.dark, p.tapes) }
             canvas.restore()
         }
         val old = previous ?: return
         eachSlot(p, old.scale, 0f) { col, row ->
-            old.get(p, col, row)?.bitmap?.let { drawTile(canvas, it, ox, oy, col, row, scale / old.scale) }
+            old.get(p, col, row)?.bitmap?.let { drawTile(canvas, it, ox + p.tileX * scale, oy + p.tileY * scale, col, row, scale / old.scale) }
             true
         }
     }
@@ -474,10 +497,12 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
         val right = min(p.width * s, (width + extra - pageLeft(p)) * k)
         val bottom = min(p.height * s, (height + extra - pageTop(p)) * k)
         if (right <= left || bottom <= top) return true
-        val c0 = floor(left / TILE).toInt()
-        val c1 = ceil(right / TILE).toInt() - 1
-        val r0 = floor(top / TILE).toInt()
-        val r1 = ceil(bottom / TILE).toInt() - 1
+        val x0 = p.tileX * s
+        val y0 = p.tileY * s
+        val c0 = floor((left - x0) / TILE).toInt()
+        val c1 = ceil((right - x0) / TILE).toInt() - 1
+        val r0 = floor((top - y0) / TILE).toInt()
+        val r1 = ceil((bottom - y0) / TILE).toInt() - 1
         for (row in r0..r1) for (col in c0..c1) if (!visit(col, row)) return false
         return true
     }
@@ -503,8 +528,8 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
                 val t = layer.obtain(p, col, row)
                 t.used = frame
                 if (!t.running && t.dirty) {
-                    val cx = pageLeft(p) + (col + 0.5f) * TILE - width / 2f
-                    val cy = pageTop(p) + (row + 0.5f) * TILE - height / 2f
+                    val cx = pageLeft(p) + p.tileX * scale + (col + 0.5f) * TILE - width / 2f
+                    val cy = pageTop(p) + p.tileY * scale + (row + 0.5f) * TILE - height / 2f
                     val outside = abs(cx) > width / 2f + TILE / 2 || abs(cy) > height / 2f + TILE / 2
                     val cost = hypot(cx, cy) + (if (outside) 100_000f else 0f) + (if (t.bitmap != null) 20_000f else 0f)
                     wanted += cost to t
@@ -526,8 +551,11 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
         val page = t.page
         val items = page.items
         val hidden = page.hidden
+        val tapes = page.tapes
         val meta = page.meta
         val s = owner.scale
+        val x0 = page.tileX
+        val y0 = page.tileY
         val bmp = pool.removeLastOrNull() ?: Bitmap.createBitmap(TILE, TILE, Bitmap.Config.ARGB_8888)
         t.running = true
         t.dirty = false
@@ -535,7 +563,7 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
         running++
         val job = Runnable {
             val renderer = workerRenderer.get()!!
-            val region = RectF(t.col * TILE / s, t.row * TILE / s, (t.col + 1) * TILE / s, (t.row + 1) * TILE / s)
+            val region = RectF(x0 + t.col * TILE / s, y0 + t.row * TILE / s, x0 + (t.col + 1) * TILE / s, y0 + (t.row + 1) * TILE / s)
             val c = Canvas(bmp)
             runCatching {
                 if (meta.pdfAsset != null) {
@@ -555,8 +583,9 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
                 }
                 c.translate(-t.col * TILE.toFloat(), -t.row * TILE.toFloat())
                 c.scale(s, s)
+                c.translate(-x0, -y0)
                 if (meta.pdfAsset == null) renderer.drawPaper(c, meta, region)
-                renderer.drawItems(c, meta, items, region, hidden)
+                renderer.drawItems(c, meta, items, region, hidden, tapes)
             }.onFailure { android.util.Log.e("Stilo", "Tassello non disegnato", it) }
             main.post { finish(owner, t, bmp) }
         }
@@ -599,14 +628,21 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
         val c = Canvas(bmp)
         c.translate(-t.col * TILE.toFloat(), -t.row * TILE.toFloat())
         c.scale(s, s)
-        uiRenderer.drawItem(c, item, t.page.meta.tone.dark)
+        c.translate(-t.page.tileX, -t.page.tileY)
+        uiRenderer.drawItem(c, item, t.page.meta.tone.dark, t.page.tapes)
     }
 
     private fun tilesIn(l: Layer, p: PageState, region: RectF) = l.tiles[p]?.values?.filter {
-        val k = TILE / l.scale
-        region.left < (it.col + 1) * k && region.right > it.col * k &&
-            region.top < (it.row + 1) * k && region.bottom > it.row * k
+        RectF.intersects(region, area(l, it))
     }.orEmpty()
+
+    /** La parte di pagina coperta dal tassello. */
+    private fun area(l: Layer, t: Tile): RectF {
+        val k = TILE / l.scale
+        val x = t.page.tileX + t.col * k
+        val y = t.page.tileY + t.row * k
+        return RectF(x, y, x + k, y + k)
+    }
 
     /** Il riuso attende qualche fotogramma: il thread grafico potrebbe ancora leggere la bitmap. */
     private fun recycle(b: Bitmap) {
@@ -629,7 +665,7 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
         all.filter { it.used < frame }.sortedBy { it.used }.take(all.size - budget).forEach { t ->
             t.bitmap?.let(::recycle)
             t.bitmap = null
-            layer.tiles[t.page]?.remove(t.row * 4096 + t.col)
+            layer.remove(t)
         }
     }
 
@@ -642,7 +678,8 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
 
     override fun onPageChanged(page: PageState, appended: List<PageItem>?, region: RectF) {
         onContent(page)
-        if (appended == null) {
+        // L'interno colorato di una forma sta sotto la scrittura: non si può aggiungere sopra al tassello.
+        if (appended == null || appended.any { it is InkStroke && it.fill != 0 }) {
             invalidateRegion(page, region)
             return
         }
@@ -660,6 +697,22 @@ class DocumentView(context: Context, private val doc: NoteDocument) : View(conte
         onContent(page)
         requestTiles()
         invalidate()
+    }
+
+    /** Il contenuto resta fermo sullo schermo; si rifanno solo i tasselli che toccavano il vecchio bordo. */
+    override fun onPageGrown(page: PageState, dx: Float, dy: Float, was: SizeF) {
+        val oldLeft = tx - was.width / 2 * scale
+        tx = oldLeft - dx * scale - page.left * scale
+        ty -= dy * scale
+        val old = RectF(dx, dy, dx + was.width, dy + was.height)
+        for (l in listOfNotNull(layer, previous)) l.tiles[page]?.values?.forEach { t ->
+            if (t.running || !old.contains(area(l, t))) {
+                t.dirty = true
+                t.pending.clear()
+            }
+        }
+        onContent(page)
+        moved()
     }
 
     override fun onStructureChanged() {

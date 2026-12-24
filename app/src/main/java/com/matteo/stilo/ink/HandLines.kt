@@ -83,12 +83,15 @@ object HandLines {
         return lines.map { line -> Line(line.sorted().map { strokes[it] }, h) }
     }
 
-    /** Divide la riga in [count] parole tagliando negli spazi più larghi; null se gli spazi non bastano. */
-    fun words(line: Line, count: Int): List<Word>? {
+    /**
+     * Divide la riga in [count] parole tagliando negli spazi più larghi; null se gli spazi non bastano.
+     * Con [dashes] anche i segni bassi e larghi, come frecce e trattini, contano come parole.
+     */
+    fun words(line: Line, count: Int, dashes: Boolean = false): List<Word>? {
         if (count < 1) return null
         val boxes = line.strokes.map(::box)
         val order = line.strokes.indices.sortedBy { boxes[it].l }
-        val core = order.filter { boxes[it].h >= line.height * 0.4f }.ifEmpty { order }
+        val core = order.filter { boxes[it].h >= line.height * 0.4f || dashes && boxes[it].w >= line.height * 0.6f }.ifEmpty { order }
         val edges = ArrayList<Pair<Float, Float>>()
         var right = boxes[core.first()].r
         for (i in core.drop(1)) {

@@ -16,13 +16,21 @@ import java.util.zip.InflaterInputStream
  */
 object PageCodec {
     private const val MAGIC = 0x53544C4F // "STLO"
-    private const val VERSION = 1
+    private const val VERSION = 2
+
+    /**
+     * Le pagine senza novità restano alla versione 1, che si apre anche con le Stilo più vecchie. Con la 2
+     * un tratto può avere [EXTRA]: stile del contorno, riempimento e nastro.
+     */
+    private const val EXTRA = 8
+
+    private fun extra(item: PageItem) = item is InkStroke && (item.style != LineStyle.SOLID || item.fill != 0 || item.tape)
 
     fun encode(items: List<PageItem>): ByteArray {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).apply {
             writeInt(MAGIC)
-            writeInt(VERSION)
+            writeInt(if (items.any(::extra)) VERSION else 1)
         }
         val deflater = Deflater(Deflater.BEST_SPEED)
         DataOutputStream(DeflaterOutputStream(bytes, deflater)).use { out ->
@@ -37,7 +45,12 @@ object PageCodec {
                         out.writeFloat(item.size)
                         out.writeByte(item.sensitivity)
                         out.writeByte(item.smoothing)
-                        out.writeByte((if (item.shape) 1 else 0) or (if (item.closed) 2 else 0) or (if (item.generated) 4 else 0))
+                        out.writeByte((if (item.shape) 1 else 0) or (if (item.closed) 2 else 0) or (if (item.generated) 4 else 0) or (if (extra(item)) EXTRA else 0))
+                        if (extra(item)) {
+                            out.writeByte(item.style.ordinal)
+                            out.writeInt(item.fill)
+                            out.writeBoolean(item.tape)
+                        }
                         out.writeFloat(item.unitCm)
                         out.writeInt(item.points.size)
                         val buf = ByteBuffer.allocate(item.points.size * 4)
@@ -85,11 +98,16 @@ object PageCodec {
                         val sens = inp.readByte().toInt()
                         val smooth = inp.readByte().toInt()
                         val flags = inp.readByte().toInt()
+                        val more = flags and EXTRA != 0
+                        val style = if (more) LineStyle.entries[inp.readByte().toInt()] else LineStyle.SOLID
+                        val fill = if (more) inp.readInt() else 0
+                        val tape = more && inp.readBoolean()
                         val unit = inp.readFloat()
                         val data = ByteArray(inp.readInt() * 4).also(inp::readFully)
                         val pts = FloatArray(data.size / 4).also { ByteBuffer.wrap(data).asFloatBuffer().get(it) }
                         list += InkStroke(
                             id, kind, color, size, sens, smooth, unit, pts, flags and 1 != 0, flags and 2 != 0, generated = flags and 4 != 0,
+                            style = style, fill = fill, tape = tape,
                         )
                     }
                     2 -> list += ImageItem(

@@ -6,14 +6,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -38,15 +34,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -62,9 +63,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,6 +89,8 @@ import java.time.LocalDate
 import com.matteo.stilo.R
 import com.matteo.stilo.str
 import com.matteo.stilo.plural
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 
 /** Finestra di dialogo larga quanto serve, con contenuto scorrevole e azioni sempre visibili. */
 @Composable
@@ -98,25 +99,24 @@ fun StiloDialog(
 ) {
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         val scroll = rememberScrollState()
-        val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
         Surface(
             Modifier.padding(24.dp).widthIn(max = width).fillMaxWidth().imePadding(), shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column {
-                Row(Modifier.padding(start = 26.dp, end = 14.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Row(Modifier.padding(start = 24.dp, end = 12.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                     ToolButton(StiloIcons.Close, str(R.string.close), onClick = onDismiss)
                 }
-                if (scroll.canScrollBackward) HorizontalDivider(color = dividerColor)
+                if (scroll.canScrollBackward) HorizontalDivider()
                 Column(
-                    Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(horizontal = 26.dp, vertical = 10.dp),
+                    Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 10.dp),
                     content = content,
                 )
                 if (actions != null) {
-                    if (scroll.canScrollForward) HorizontalDivider(color = dividerColor)
+                    if (scroll.canScrollForward) HorizontalDivider()
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 8.dp, bottom = 20.dp),
+                        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 20.dp),
                         Arrangement.spacedBy(8.dp, Alignment.End), Alignment.CenterVertically, content = actions,
                     )
                 } else Spacer(Modifier.height(16.dp))
@@ -140,13 +140,7 @@ private fun CoverPicker(cover: Cover, onChange: (Cover) -> Unit, withPreview: Bo
 }
 
 @Composable
-fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        selected = selected, onClick = onClick, shape = MaterialTheme.shapes.small,
-        color = if (selected) scheme.primary else scheme.surfaceVariant, contentColor = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
-    ) { Text(label, Modifier.padding(horizontal = 14.dp, vertical = 9.dp), style = MaterialTheme.typography.labelMedium) }
-}
+fun Chip(label: String, selected: Boolean, onClick: () -> Unit) = FilterChip(selected, onClick, { Text(label) })
 
 @Composable
 fun NotebookDialog(app: StiloApp, onDismiss: () -> Unit, onCreate: (String, Cover, PaperTemplate, PaperTone, PageFormat) -> Unit) {
@@ -178,12 +172,25 @@ fun NotebookDialog(app: StiloApp, onDismiss: () -> Unit, onCreate: (String, Cove
                 CoverPicker(cover, { cover = it }, withPreview = true)
                 Spacer(Modifier.height(18.dp))
                 SectionLabel(str(R.string.format))
-                Segmented(PageFormat.entries, format, { it.label }, Modifier.fillMaxWidth()) { format = it }
+                val pick = { f: PageFormat ->
+                    format = f
+                    if (f == PageFormat.ENDLESS && !template.repeats) template = PaperTemplate.LINES
+                }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (maxWidth >= 420.dp) Segmented(PageFormat.entries, format, { it.label }, Modifier.fillMaxWidth(), pick)
+                    else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PageFormat.entries.forEach { f -> Chip(f.label, f == format) { pick(f) } } }
+                }
+                if (format == PageFormat.ENDLESS) {
+                    Text(
+                        str(R.string.endless_hint), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Spacer(Modifier.height(18.dp))
                 SectionLabel(str(R.string.paper))
-                PaperPicker(template, tone, format.w, format.h, { template = it }, { tone = it })
+                PaperPicker(template, tone, format.w, format.h, { template = it }, { tone = it }, format == PageFormat.ENDLESS)
             }
-            val sample = PageMeta("", format.w, format.h, template, tone)
+            val sample = PageMeta.of(format, template, tone)
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                     Column(Modifier.width(196.dp).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -203,9 +210,15 @@ fun CoverDialog(n: NotebookMeta, onDismiss: () -> Unit, onApply: (Cover) -> Unit
         TextButton(onDismiss) { Text(str(R.string.cancel)) }
         Button({ onApply(cover) }) { Text(str(R.string.apply)) }
     }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            NotebookCover(cover, n.title, null, n.pages.firstOrNull(), Modifier.width(150.dp), 8.dp)
-            Column(Modifier.weight(1f)) { CoverPicker(cover, { cover = it }, withPreview = true) }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth >= 460.dp) Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                NotebookCover(cover, n.title, null, n.pages.firstOrNull(), Modifier.width(150.dp), 8.dp)
+                Column(Modifier.weight(1f)) { CoverPicker(cover, { cover = it }, withPreview = true) }
+            } else Column {
+                NotebookCover(cover, n.title, null, n.pages.firstOrNull(), Modifier.width(120.dp).align(Alignment.CenterHorizontally), 8.dp)
+                Spacer(Modifier.height(20.dp))
+                CoverPicker(cover, { cover = it }, withPreview = true)
+            }
         }
     }
 }
@@ -239,10 +252,11 @@ fun FolderDialog(folder: Folder, isNew: Boolean, parentName: String?, onDismiss:
 }
 
 @Composable
-fun MoveDialog(n: NotebookMeta, tree: FolderTree, onDismiss: () -> Unit, onNewFolder: () -> Unit, onMove: (String?) -> Unit) {
-    StiloDialog(str(R.string.move_x, n.title), onDismiss, 440.dp) {
-        MoveRow(str(R.string.no_folder), null, n.folderId == null) { onMove(null) }
-        tree.ordered().forEach { (f, depth) -> MoveRow(f.name, cloth(f.color), n.folderId == f.id, depth) { onMove(f.id) } }
+fun MoveDialog(books: List<NotebookMeta>, tree: FolderTree, onDismiss: () -> Unit, onNewFolder: () -> Unit, onMove: (String?) -> Unit) {
+    val title = books.singleOrNull()?.let { str(R.string.move_x, it.title) } ?: str(R.string.move_n, books.size)
+    StiloDialog(title, onDismiss, 440.dp) {
+        MoveRow(str(R.string.no_folder), null, books.all { it.folderId == null }) { onMove(null) }
+        tree.ordered().forEach { (f, depth) -> MoveRow(f.name, cloth(f.color), books.all { it.folderId == f.id }, depth) { onMove(f.id) } }
         TextButton(onNewFolder, Modifier.padding(top = 4.dp)) { Text(str(R.string.create_a_folder)) }
     }
 }
@@ -260,20 +274,52 @@ private fun MoveRow(label: String, color: Color?, current: Boolean, depth: Int =
     }
 }
 
+/** I gesti che non si vedono: chi non li conosce non li cerca. */
+@Composable
+private fun TipsSection() {
+    val tips = listOf(
+        Triple(StiloIcons.Undo, R.string.finger_undo, R.string.tip_undo_body),
+        Triple(StiloIcons.Shapes, R.string.hold_to_shape, R.string.hold_to_shape_hint),
+        Triple(StiloIcons.Trash, R.string.scribble_erase, R.string.scribble_erase_hint),
+        Triple(StiloIcons.Eraser, R.string.press_erase, R.string.press_erase_hint),
+        Triple(StiloIcons.Pen, R.string.tip_pens, R.string.tip_pens_body),
+        Triple(StiloIcons.Lasso, R.string.lasso, R.string.tip_lasso_body),
+        Triple(StiloIcons.Expand, R.string.tip_zoom, R.string.tip_zoom_body),
+        Triple(StiloIcons.Search, R.string.search_title, R.string.tip_search_body),
+    )
+    val scheme = MaterialTheme.colorScheme
+    SettingsCard {
+        tips.forEachIndexed { i, (icon, title, body) ->
+            if (i > 0) SettingsDivider()
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(scheme.secondaryContainer), Alignment.Center) {
+                    Icon(icon, null, Modifier.size(22.dp), tint = scheme.onSecondaryContainer)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(str(title), style = MaterialTheme.typography.bodyLarge)
+                    Text(str(body), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
 private enum class SettingsSection(@param:StringRes val titleRes: Int, val icon: ImageVector) {
     WRITING(R.string.writing, StiloIcons.Pen),
     APPEARANCE(R.string.appearance, StiloIcons.Palette),
     BACKUP(R.string.backup, StiloIcons.Backup),
     UPDATES(R.string.updates, StiloIcons.Restore),
+    TIPS(R.string.tips, StiloIcons.Lightning),
 }
 
 @Composable
-fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onProbe: () -> Unit) {
+fun SettingsDialog(app: StiloApp, inEditor: Boolean, tips: Boolean, onDismiss: () -> Unit, onProbe: () -> Unit) {
     val store = app.settings
     val s = store.value
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
-    val dark = LocalExtras.current.dark
     var result by remember { mutableStateOf<String?>(null) }
     var resultIsError by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
@@ -286,9 +332,10 @@ fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onPr
                 add(SettingsSection.BACKUP)
                 if (app.updater.enabled) add(SettingsSection.UPDATES)
             }
+            add(SettingsSection.TIPS)
         }
     }
-    var section by rememberSaveable { mutableStateOf(SettingsSection.WRITING) }
+    var section by rememberSaveable { mutableStateOf(if (tips) SettingsSection.TIPS else SettingsSection.WRITING) }
     val active = section.takeIf { it in sections } ?: SettingsSection.WRITING
 
     fun run(done: suspend () -> String, failure: String) {
@@ -372,9 +419,15 @@ fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onPr
             SettingsSection.APPEARANCE -> {
                 SettingsCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(str(R.string.theme), style = MaterialTheme.typography.bodyMedium)
+                        Text(str(R.string.theme), style = MaterialTheme.typography.bodyLarge)
                         Segmented(ThemeMode.entries, s.theme, { it.label }, Modifier.fillMaxWidth()) { m ->
                             store.update { it.copy(theme = m) }
+                        }
+                    }
+                    if (hasWallpaperColors) {
+                        SettingsDivider()
+                        SettingsSwitchRow(str(R.string.wallpaper_colors), s.wallpaperColors, str(R.string.wallpaper_colors_hint)) { on ->
+                            store.update { it.copy(wallpaperColors = on) }
                         }
                     }
                     if (Build.VERSION.SDK_INT >= 33) {
@@ -417,11 +470,9 @@ fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onPr
                 NextcloudSection(app)
             }
             SettingsSection.UPDATES -> UpdateSection(app)
+            SettingsSection.TIPS -> TipsSection()
         }
     }
-
-    val shellColor = if (dark) scheme.surfaceContainerLow else scheme.surfaceContainer
-    val dividerColor = scheme.outlineVariant.copy(alpha = if (dark) 0.45f else 0.6f)
 
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(
@@ -432,34 +483,32 @@ fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onPr
             val dialogHeight = minOf(maxHeight, 580.dp)
             if (wide) {
                 Surface(
-                    Modifier.widthIn(max = 840.dp).fillMaxWidth().height(dialogHeight),
+                    Modifier.widthIn(max = 880.dp).fillMaxWidth().height(dialogHeight),
                     shape = MaterialTheme.shapes.extraLarge,
-                    color = shellColor,
-                    shadowElevation = 12.dp,
+                    color = scheme.surfaceContainer,
                 ) {
                     Row(Modifier.fillMaxWidth()) {
-                        Column(Modifier.width(228.dp).fillMaxHeight().background(scheme.surface)) {
+                        Column(Modifier.width(248.dp).fillMaxHeight()) {
                             Text(
                                 str(R.string.settings),
-                                Modifier.padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 14.dp),
-                                style = MaterialTheme.typography.titleLarge,
+                                Modifier.padding(start = 28.dp, end = 22.dp, top = 22.dp, bottom = 14.dp),
+                                style = MaterialTheme.typography.headlineSmall,
                             )
                             Column(
-                                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 12.dp),
                             ) {
-                                for (item in sections) {
-                                    SettingsNavItem(item, selected = item == active) { section = item }
-                                }
+                                for (item in sections) NavigationDrawerItem(
+                                    { Text(str(item.titleRes)) }, item == active, { section = item }, Modifier.height(48.dp), icon = { Icon(item.icon, null) },
+                                    colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent),
+                                )
                             }
                             Text(
                                 "Stilo ${BuildConfig.VERSION_NAME}",
-                                Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
+                                Modifier.padding(horizontal = 28.dp, vertical = 16.dp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.onSurfaceVariant,
                             )
                         }
-                        VerticalDivider(thickness = 1.dp, color = dividerColor)
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             Row(
                                 Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
@@ -468,13 +517,12 @@ fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onPr
                                 Text(
                                     str(active.titleRes),
                                     Modifier.weight(1f),
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleLarge,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 ToolButton(StiloIcons.Close, str(R.string.close), onClick = onDismiss)
                             }
-                            HorizontalDivider(thickness = 1.dp, color = dividerColor)
                             AnimatedContent(
                                 active,
                                 Modifier.weight(1f).fillMaxWidth(),
@@ -483,7 +531,7 @@ fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onPr
                             ) { current ->
                                 Column(
                                     Modifier.fillMaxHeight().verticalScroll(rememberScrollState())
-                                        .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 24.dp),
+                                        .padding(start = 16.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
                                 ) {
                                     sectionContent(current)
                                 }
@@ -495,27 +543,26 @@ fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onPr
                 Surface(
                     Modifier.widthIn(max = 560.dp).fillMaxWidth().heightIn(max = minOf(maxHeight, 680.dp)),
                     shape = MaterialTheme.shapes.extraLarge,
-                    color = shellColor,
-                    shadowElevation = 12.dp,
+                    color = scheme.surfaceContainer,
                 ) {
                     Column {
                         Row(
                             Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 12.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(str(R.string.settings), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                            Text(str(R.string.settings), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                             ToolButton(StiloIcons.Close, str(R.string.close), onClick = onDismiss)
                         }
                         Row(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                                 .padding(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            for (item in sections) {
-                                SettingsTabChip(item, selected = item == active) { section = item }
-                            }
+                            for (item in sections) FilterChip(
+                                item == active, { section = item }, { Text(str(item.titleRes)) },
+                                leadingIcon = { Icon(item.icon, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                            )
                         }
-                        HorizontalDivider(thickness = 1.dp, color = dividerColor)
                         AnimatedContent(
                             active,
                             Modifier.weight(1f, fill = false).fillMaxWidth(),
@@ -543,93 +590,14 @@ fun SettingsDialog(app: StiloApp, inEditor: Boolean, onDismiss: () -> Unit, onPr
 }
 
 @Composable
-private fun SettingsNavItem(section: SettingsSection, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val fg by animateColorAsState(if (selected) scheme.onPrimaryContainer else scheme.onSurface, tween(180), label = "nav-fg")
-    val bg by animateColorAsState(
-        if (selected) scheme.primaryContainer else scheme.primaryContainer.copy(alpha = 0f),
-        tween(180),
-        label = "nav-bg",
-    )
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 46.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(bg)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .semantics { this.selected = selected }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(section.icon, null, Modifier.size(20.dp), tint = fg)
-        Text(
-            str(section.titleRes),
-            style = MaterialTheme.typography.labelLarge,
-            color = fg,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun SettingsTabChip(section: SettingsSection, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val fg by animateColorAsState(if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant, tween(180), label = "tab-fg")
-    val bg by animateColorAsState(
-        if (selected) scheme.primaryContainer else Color.Transparent,
-        tween(180),
-        label = "tab-bg",
-    )
-    val border = if (selected) null else BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.7f))
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = bg,
-        border = border,
-    ) {
-        Row(
-            Modifier
-                .heightIn(min = 40.dp)
-                .clickable(role = Role.Tab, onClick = onClick)
-                .semantics { this.selected = selected }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(section.icon, null, Modifier.size(18.dp), tint = fg)
-            Text(str(section.titleRes), style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1)
-        }
-    }
-}
-
-@Composable
 private fun <T> ChoiceRow(label: String, value: T, options: List<T>, text: (T) -> String, onChange: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val scheme = MaterialTheme.colorScheme
     val anchor: @Composable () -> Unit = {
         Box {
-            Row(
-                Modifier
-                    .heightIn(min = 42.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .border(1.dp, scheme.outlineVariant, MaterialTheme.shapes.small)
-                    .clickable(role = Role.DropdownList) { open = true }
-                    .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text(value),
-                    Modifier.weight(1f, fill = false).widthIn(max = 190.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = scheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Icon(StiloIcons.Chevron, null, Modifier.size(16.dp).rotate(90f), tint = scheme.onSurfaceVariant)
-            }
+            AssistChip(
+                { open = true }, { Text(text(value), Modifier.widthIn(max = 190.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                trailingIcon = { Icon(StiloIcons.Chevron, null, Modifier.size(AssistChipDefaults.IconSize).rotate(90f)) },
+            )
             Menu(open, { open = false }) {
                 for (o in options) {
                     MenuItem(text(o), if (o == value) StiloIcons.Check else null) {
@@ -643,7 +611,7 @@ private fun <T> ChoiceRow(label: String, value: T, options: List<T>, text: (T) -
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         if (maxWidth < 340.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(label, style = MaterialTheme.typography.bodyMedium)
+                Text(label, style = MaterialTheme.typography.bodyLarge)
                 anchor()
             }
         } else {
@@ -652,7 +620,7 @@ private fun <T> ChoiceRow(label: String, value: T, options: List<T>, text: (T) -
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 anchor()
             }
         }

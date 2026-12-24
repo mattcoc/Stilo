@@ -3,6 +3,7 @@ package com.matteo.stilo.editor
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.CornerPathEffect
 import android.graphics.DashPathEffect
 import android.graphics.Matrix
@@ -41,6 +42,16 @@ class OverlayView(context: Context, private val view: DocumentView, renderer: Pa
     private val toView = Matrix()
 
     var accent = 0xFF2743C9.toInt()
+    var surface = 0xFFFFFFFF.toInt()
+
+    var ruler: Ruler? = null
+        set(v) { field = v; invalidate() }
+
+    /** Lunghezza del tratto che si sta tirando lungo il righello, scritta vicino alla penna. */
+    class Measure(val x: Float, val y: Float, val text: String)
+
+    var measure: Measure? = null
+        set(v) { field = v; invalidate() }
 
     var draft: Pair<PageState, InkStroke>? = null
         set(v) { field = v; invalidate(); onDraftChanged() }
@@ -80,6 +91,7 @@ class OverlayView(context: Context, private val view: DocumentView, renderer: Pa
         strokeJoin = Paint.Join.ROUND
     }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val path = Path()
 
     fun lassoStart(x: Float, y: Float) {
@@ -127,7 +139,9 @@ class OverlayView(context: Context, private val view: DocumentView, renderer: Pa
             drawItems(canvas, s.page, s.items, s.matrix)
             drawFrame(canvas, s)
         }
+        ruler?.let { drawRuler(canvas, it) }
         draft?.let { (page, stroke) -> drawItems(canvas, page, listOf(stroke), null) }
+        measure?.let { drawMeasure(canvas, it) }
         if (lassoActive) drawLasso(canvas)
         if (laser.isNotEmpty()) drawLaser(canvas)
         if (cursorRadius > 0f) drawCursor(canvas)
@@ -141,8 +155,69 @@ class OverlayView(context: Context, private val view: DocumentView, renderer: Pa
         view.pageToView(page, toView)
         canvas.concat(toView)
         extra?.let(canvas::concat)
-        painter.drawItems(canvas, page.meta, items, null)
+        painter.drawItems(canvas, page.meta, items, null, tapes = page.tapes)
         canvas.restore()
+    }
+
+    /** Tacche in centimetri veri del foglio, con lo zero al centro, e l'angolo nel quadrante. */
+    private fun drawRuler(canvas: Canvas, r: Ruler) {
+        val dark = Color.luminance(surface) < 0.4f
+        val ink = if (dark) 0xFFE8EAF2.toInt() else 0xFF2A3042.toInt()
+        val reach = hypot(width.toFloat(), height.toFloat()) + r.half
+        canvas.save()
+        canvas.translate(r.x, r.y)
+        canvas.rotate(r.degrees)
+        fill.color = surface and 0x00FFFFFF or 0xDC000000.toInt()
+        canvas.drawRect(-reach, -r.half, reach, r.half, fill)
+        line.pathEffect = null
+        line.color = accent
+        line.strokeWidth = 1.2f * density
+        canvas.drawLine(-reach, -r.half, reach, -r.half, line)
+        canvas.drawLine(-reach, r.half, reach, r.half, line)
+
+        val mm = CM / 10 * view.scale
+        // Con lo zoom lontano le tacche si diradano, invece di diventare una macchia.
+        val every = intArrayOf(1, 5, 10, 50).first { it * mm >= 3f * density || it == 50 }
+        val label = intArrayOf(10, 20, 50, 100).first { it * mm >= 20f * density || it == 100 }
+        line.color = ink
+        text.color = ink
+        text.textSize = 11f * density
+        text.isFakeBoldText = false
+        for (k in 0..(reach / mm).toInt() step every) {
+            val h = density * if (k % 10 == 0) 13f else if (k % 5 == 0) 9f else 5.5f
+            line.strokeWidth = density * if (k % 10 == 0) 1.2f else 0.7f
+            for (x in if (k == 0) floatArrayOf(0f) else floatArrayOf(k * mm, -k * mm)) {
+                canvas.drawLine(x, -r.half, x, -r.half + h, line)
+                canvas.drawLine(x, r.half, x, r.half - h, line)
+                if (k % label == 0 && k > 0) canvas.drawText("${k / 10}", x, -r.half + 25 * density, text)
+            }
+        }
+
+        val dial = r.half * Ruler.DIAL
+        fill.color = surface
+        canvas.drawCircle(0f, 0f, dial, fill)
+        line.color = accent
+        line.strokeWidth = 1.5f * density
+        canvas.drawCircle(0f, 0f, dial, line)
+        // Il numero resta dritto comunque sia girato il righello.
+        canvas.rotate(-r.degrees)
+        text.textSize = 14f * density
+        text.isFakeBoldText = true
+        text.color = if (r.zero != 0f) accent else ink
+        canvas.drawText("${r.angle}°", 1.5f * density, 5f * density, text)
+        canvas.restore()
+    }
+
+    private fun drawMeasure(canvas: Canvas, m: Measure) {
+        text.textSize = 13f * density
+        text.isFakeBoldText = true
+        val w = text.measureText(m.text) / 2 + 9 * density
+        val x = m.x.coerceIn(w, (width - w).coerceAtLeast(w))
+        val y = (m.y - 46 * density).coerceAtLeast(16 * density)
+        fill.color = accent
+        canvas.drawRoundRect(x - w, y - 13 * density, x + w, y + 13 * density, 13 * density, 13 * density, fill)
+        text.color = if (Color.luminance(accent) > 0.5f) 0xFF171B2B.toInt() else 0xFFFFFFFF.toInt()
+        canvas.drawText(m.text, x, y + 4.5f * density, text)
     }
 
     private fun drawFrame(canvas: Canvas, s: Selection) {
@@ -313,6 +388,8 @@ class OverlayView(context: Context, private val view: DocumentView, renderer: Pa
     companion object {
         /** Oltre questa frazione della lente, finire un tratto la fa avanzare. */
         const val MAG_ADVANCE = 0.78f
+        /** Un centimetro in punti. */
+        const val CM = 72f / 2.54f
         private const val LASER_HOLD = 900L
         private const val LASER_FADE = 500L
     }

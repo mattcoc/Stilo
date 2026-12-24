@@ -1,0 +1,18 @@
+<svg width="40" height="64" viewBox="0 0 40 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Penna/Evidenziatore">
+<path id="ink feltro" d="M15.4 5.60001C15.4 4.93334 15.7 4.43334 16.3 4.10001L23.2 0.900012C24.1333 0.566678 24.6 0.866678 24.6 1.80001V11.5H15.4V5.60001Z" fill="#FFDE3B"/>
+<path id="feltro luce" d="M16.6 4L18.8 3V11.5H16.6V4Z" fill="white" fill-opacity="0.4"/>
+<path id="feltro ombra" d="M22 1.50001L23.2 0.900012C24.1333 0.566678 24.6 0.866678 24.6 1.80001V11.5H22V1.50001Z" fill="#0B1020" fill-opacity="0.16"/>
+<path id="feltro bordo" d="M15.4 5.60001C15.4 4.93334 15.7 4.43334 16.3 4.10001L23.2 0.900012C24.1333 0.566678 24.6 0.866678 24.6 1.80001V11.5H15.4V5.60001Z" stroke-width="0.8" stroke-linejoin="round" stroke="white" stroke-opacity="0.25"/>
+<path id="collo" d="M14.6 10.5H25.4L30 18.5H10L14.6 10.5Z" fill="#56607F"/>
+<path id="collo luce" d="M16.1 10.5H18.3L16.8 18.5H12.8L16.1 10.5Z" fill="white" fill-opacity="0.26"/>
+<path id="collo ombra" d="M22.2 10.5H25.4L30 18.5H24L22.2 10.5Z" fill="#0B1020" fill-opacity="0.26"/>
+<path id="ink fascia" d="M9.14999 20.3C9.14999 19.3667 9.61666 18.9 10.55 18.9H29.45C30.3833 18.9 30.85 19.3667 30.85 20.3V28H9.14999V20.3Z" fill="#FFDE3B"/>
+<path id="fascia luce" d="M12.19 18.9H16.53V28H12.19V18.9Z" fill="white" fill-opacity="0.38"/>
+<path id="fascia ombra" d="M24.34 18.9H29.45C30.3834 18.9 30.85 19.3667 30.85 20.3V28H24.34V18.9Z" fill="#0B1020" fill-opacity="0.18"/>
+<path id="fascia bordo" d="M9.14999 20.3C9.14999 19.3667 9.61666 18.9 10.55 18.9H29.45C30.3833 18.9 30.85 19.3667 30.85 20.3V28H9.14999V20.3Z" stroke-width="0.8" stroke-linejoin="round" stroke="white" stroke-opacity="0.25"/>
+<path id="fusto" d="M8.75 28H31.25V64H8.75V28Z" fill="#E9ECF4"/>
+<path id="fusto luce" d="M11.9 28H16.4V64H11.9V28Z" fill="white" fill-opacity="0.95"/>
+<path id="fusto ombra" d="M24.5 28H31.25V64H24.5V28Z" fill="#0B1020" fill-opacity="0.2"/>
+</g>
+</svg>

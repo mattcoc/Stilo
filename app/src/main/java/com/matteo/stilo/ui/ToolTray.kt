@@ -1,11 +1,13 @@
 package com.matteo.stilo.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,17 +30,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.matteo.stilo.data.EraserMode
+import com.matteo.stilo.data.LineStyle
 import com.matteo.stilo.data.PenKind
 import com.matteo.stilo.data.PenPreset
 import com.matteo.stilo.data.Settings
 import com.matteo.stilo.data.SettingsStore
+import com.matteo.stilo.data.ShapeFill
 import com.matteo.stilo.data.ShapeKind
+import com.matteo.stilo.data.TapeColors
+import com.matteo.stilo.data.TapeSizes
 import com.matteo.stilo.data.Tool
 import com.matteo.stilo.editor.EditorHost
 import com.matteo.stilo.R
 import com.matteo.stilo.str
 
-private val TrayHeight = 64.dp
+private val TrayHeight = 48.dp
 
 /**
  * Riga degli strumenti. A sinistra le penne, al centro gli altri strumenti, a destra le opzioni di
@@ -47,7 +53,6 @@ private val TrayHeight = 64.dp
 @Composable
 fun ToolTray(store: SettingsStore, host: EditorHost, onPickImage: () -> Unit) {
     val s = store.value
-    val scheme = MaterialTheme.colorScheme
     val penMenus = remember { PenKind.entries.associateWith { PopoverState() } }
     val eraserMenu = rememberPopover()
 
@@ -60,21 +65,26 @@ fun ToolTray(store: SettingsStore, host: EditorHost, onPickImage: () -> Unit) {
     }
 
     val options: @Composable () -> Unit = {
-        when (s.tool) {
-            Tool.PEN -> InkOptions(s.pen, store)
-            Tool.SHAPE -> ShapeOptions(store)
-            Tool.ERASER -> EraserQuick(store)
-            Tool.TEXT -> TextOptions(store, host)
-            Tool.LASSO -> LassoOptions(host)
-            Tool.LASER -> Hint(str(R.string.laser_hint))
-            Tool.HAND -> Hint(str(R.string.hand_hint))
+        AnimatedContent(s.tool to s.pen, transitionSpec = { rise() }, label = "opzioni") { (tool, pen) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                when (tool) {
+                    Tool.PEN -> InkOptions(pen, store)
+                    Tool.SHAPE -> ShapeOptions(store)
+                    Tool.ERASER -> EraserQuick(store)
+                    Tool.TEXT -> TextOptions(store, host)
+                    Tool.LASSO -> LassoOptions(host)
+                    Tool.LASER -> Hint(str(R.string.laser_hint))
+                    Tool.TAPE -> TapeOptions(store, host)
+                    Tool.HAND -> Hint(str(R.string.hand_hint))
+                }
+            }
         }
     }
     val tools: @Composable () -> Unit = {
         for (kind in PenKind.entries) {
             val on = s.tool == Tool.PEN && s.pen == kind
             Box {
-                HangingPen(kind, Color(s.preset(kind).color), on, TrayHeight) {
+                TrayPen(kind, Color(s.preset(kind).color), on, TrayHeight) {
                     if (on) penMenus.getValue(kind).toggle() else {
                         tool(Tool.PEN)
                         store.update { it.copy(pen = kind) }
@@ -84,7 +94,7 @@ fun ToolTray(store: SettingsStore, host: EditorHost, onPickImage: () -> Unit) {
             }
         }
         Box {
-            HangingPen(null, Color.Transparent, s.tool == Tool.ERASER, TrayHeight) {
+            TrayPen(null, Color.Transparent, s.tool == Tool.ERASER, TrayHeight) {
                 if (s.tool == Tool.ERASER) eraserMenu.toggle() else tool(Tool.ERASER)
             }
             Popover(eraserMenu) { EraserOptions(store) }
@@ -92,15 +102,17 @@ fun ToolTray(store: SettingsStore, host: EditorHost, onPickImage: () -> Unit) {
         VerticalRule()
         ToolButton(StiloIcons.Lasso, str(R.string.lasso), selected = s.tool == Tool.LASSO) { tool(Tool.LASSO) }
         ToolButton(StiloIcons.Shapes, str(R.string.shapes), selected = s.tool == Tool.SHAPE) { tool(Tool.SHAPE) }
+        ToolButton(StiloIcons.Ruler, str(R.string.ruler), selected = host.rulerOn) { host.toggleRuler() }
+        ToolButton(StiloIcons.Tape, str(R.string.tape), selected = s.tool == Tool.TAPE) { tool(Tool.TAPE) }
         ToolButton(StiloIcons.Text, str(R.string.text), selected = s.tool == Tool.TEXT) { tool(Tool.TEXT) }
         ToolButton(StiloIcons.Image, str(R.string.insert_image)) { onPickImage() }
         ToolButton(StiloIcons.Laser, str(R.string.laser), selected = s.tool == Tool.LASER) { tool(Tool.LASER) }
         ToolButton(StiloIcons.Hand, str(R.string.read_only), selected = s.tool == Tool.HAND) { tool(Tool.HAND) }
     }
 
-    BoxWithConstraints(Modifier.fillMaxWidth().background(scheme.surface)) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
         val full = maxWidth
-        val oneRow = full >= 910.dp
+        val oneRow = full >= 1080.dp
         Column {
             Row(
                 Modifier.height(TrayHeight).horizontalScroll(rememberScrollState()).widthIn(min = full).padding(horizontal = 12.dp),
@@ -109,14 +121,13 @@ fun ToolTray(store: SettingsStore, host: EditorHost, onPickImage: () -> Unit) {
                 tools()
                 if (oneRow) {
                     VerticalRule()
-                    // Larghezza minima fissa: cambiando strumento le penne non si spostano sotto il dito.
-                    Row(Modifier.widthIn(min = 318.dp), verticalAlignment = Alignment.CenterVertically) { options() }
+                    // Larghezza fissa, quanto le opzioni del nastro: cambiando strumento le penne non si spostano sotto il dito.
+                    Row(Modifier.width(384.dp), verticalAlignment = Alignment.CenterVertically) { options() }
                 }
             }
             if (!oneRow) {
-                HorizontalDivider(color = scheme.outlineVariant)
                 Row(
-                    Modifier.height(48.dp).horizontalScroll(rememberScrollState()).widthIn(min = full).padding(horizontal = 12.dp),
+                    Modifier.height(BarHeight).horizontalScroll(rememberScrollState()).widthIn(min = full).padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                 ) { options() }
             }
@@ -143,7 +154,7 @@ private fun InkOptions(kind: PenKind, store: SettingsStore) {
     Box {
         Row {
             preset.colors.forEachIndexed { i, c ->
-                Swatch(Color(c), i == preset.colorIndex, str(R.string.color_n, i + 1), 24.dp) {
+                Swatch(Color(c), i == preset.colorIndex, str(R.string.color_n, i + 1), 22.dp) {
                     if (i == preset.colorIndex) editColor.toggle() else change { it.copy(colorIndex = i) }
                 }
             }
@@ -205,6 +216,11 @@ private fun PenOptions(kind: PenKind, store: SettingsStore) {
     SwitchRow(str(R.string.hold_to_shape), store.value.holdToShape, str(R.string.hold_to_shape_hint)) { on ->
         store.update { it.copy(holdToShape = on) }
     }
+    if (kind != PenKind.HIGHLIGHTER) {
+        SwitchRow(str(R.string.scribble_erase), store.value.scribbleErase, str(R.string.scribble_erase_hint)) { on ->
+            store.update { it.copy(scribbleErase = on) }
+        }
+    }
 }
 
 private fun percent(v: Int) = if (v == 0) str(R.string.off) else "${v * 10}%"
@@ -215,13 +231,7 @@ private fun EraserQuick(store: SettingsStore) {
     Segmented(EraserMode.entries, s.eraserMode, { it.label }, Modifier.width(196.dp)) { m -> store.update { it.copy(eraserMode = m) } }
     Spacer(Modifier.width(8.dp))
     for (i in 0..2) {
-        val on = i == s.eraserSize
-        Box(
-            Modifier.size(38.dp).clip(MaterialTheme.shapes.small)
-                .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                .then(quietClick { store.update { it.copy(eraserSize = i) } }),
-            contentAlignment = Alignment.Center,
-        ) {
+        SizeButton(i == s.eraserSize, str(R.string.thickness_x, mm(s.copy(eraserSize = i).eraserRadius * 2)), { store.update { it.copy(eraserSize = i) } }) {
             Box(Modifier.size((9 + i * 6).dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant))
         }
     }
@@ -256,7 +266,7 @@ private fun ShapeOptions(store: SettingsStore) {
     val open = rememberPopover()
     val preset = s.preset(s.pen)
     Box {
-        Swatch(Color(preset.color), false, str(R.string.color_thickness), 24.dp) { open.toggle() }
+        Swatch(Color(preset.color), false, str(R.string.color_thickness), 22.dp) { open.toggle() }
         Popover(open, 290.dp) {
             LabeledSlider(str(R.string.thickness), preset.width, widthRange(s.pen), mm(preset.width)) { v ->
                 store.update { st ->
@@ -273,6 +283,46 @@ private fun ShapeOptions(store: SettingsStore) {
             }
         }
     }
+    val style = rememberPopover()
+    Box {
+        ToolButton(StiloIcons.Dashes, str(R.string.line_and_fill), selected = s.shapeStyle != LineStyle.SOLID || s.shapeFill != ShapeFill.NONE) { style.toggle() }
+        Popover(style, 320.dp) {
+            ShapeStyle(s.shapeStyle, s.shapeFill, { v -> store.update { it.copy(shapeStyle = v) } }, { v -> store.update { it.copy(shapeFill = v) } })
+        }
+    }
+}
+
+/** Contorno e riempimento, per la prossima figura o per quelle selezionate. */
+@Composable
+fun ColumnScope.ShapeStyle(style: LineStyle, fill: ShapeFill?, onStyle: (LineStyle) -> Unit, onFill: (ShapeFill) -> Unit) {
+    SectionLabel(str(R.string.line_style))
+    Segmented(LineStyle.entries, style, { it.label }, Modifier.fillMaxWidth(), onStyle)
+    if (fill != null) {
+        Spacer(Modifier.height(14.dp))
+        SectionLabel(str(R.string.shape_fill))
+        Segmented(ShapeFill.entries, fill, { it.label }, Modifier.fillMaxWidth(), onFill)
+    }
+    Spacer(Modifier.height(6.dp))
+}
+
+@Composable
+private fun TapeOptions(store: SettingsStore, host: EditorHost) {
+    val s = store.value
+    val scheme = MaterialTheme.colorScheme
+    TapeColors.forEachIndexed { i, c ->
+        Swatch(Color(c), i == s.tapeColor, str(R.string.color_n, i + 1), 22.dp) { store.update { it.copy(tapeColor = i) } }
+    }
+    VerticalRule()
+    TapeSizes.forEachIndexed { i, h ->
+        SizeButton(!s.tapeBox && i == s.tapeSize, str(R.string.thickness_x, mm(h)), { store.update { it.copy(tapeSize = i, tapeBox = false) } }) {
+            Box(Modifier.size(22.dp, (4 + i * 5).dp).clip(RoundedCornerShape(1.dp)).background(scheme.onSurfaceVariant))
+        }
+    }
+    ToolButton(StiloIcons.Rect, str(R.string.tape_box), selected = s.tapeBox) { store.update { it.copy(tapeBox = true) } }
+    VerticalRule()
+    ToolButton(StiloIcons.Eye, str(if (host.tapesOpen) R.string.tape_close_all else R.string.tape_open_all), selected = host.tapesOpen) {
+        host.openTapes(!host.tapesOpen)
+    }
 }
 
 @Composable
@@ -288,7 +338,7 @@ private fun TextOptions(store: SettingsStore, host: EditorHost) {
     ToolButton(StiloIcons.Plus, str(R.string.larger_text)) { change { it.copy(textSize = (it.textSize + 2).coerceAtMost(72f)) } }
     ToolButton(StiloIcons.Bold, str(R.string.bold), selected = s.textBold) { change { it.copy(textBold = !it.textBold) } }
     Box {
-        Swatch(Color(s.textColor), false, str(R.string.text_color), 24.dp) { open.toggle() }
+        Swatch(Color(s.textColor), false, str(R.string.text_color), 22.dp) { open.toggle() }
         Popover(open, 290.dp) {
             ColorPicker(Color(s.textColor)) { c -> change { it.copy(textColor = c.toArgb()) } }
         }

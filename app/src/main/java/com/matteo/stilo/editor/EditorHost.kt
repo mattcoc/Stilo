@@ -36,20 +36,28 @@ import androidx.input.motionprediction.MotionEventPredictor
 import com.matteo.stilo.data.EraserMode
 import com.matteo.stilo.data.ImageItem
 import com.matteo.stilo.data.InkStroke
+import com.matteo.stilo.data.LineStyle
+import com.matteo.stilo.data.MM
+import com.matteo.stilo.data.PageMeta
 import com.matteo.stilo.data.PageItem
 import com.matteo.stilo.data.PenButtonAction
 import com.matteo.stilo.data.PaperTone
 import com.matteo.stilo.data.PenKind
+import com.matteo.stilo.data.ShapeFill
 import com.matteo.stilo.data.ShapeKind
 import com.matteo.stilo.data.SettingsStore
+import com.matteo.stilo.data.TapeColors
+import com.matteo.stilo.data.TapeSizes
 import com.matteo.stilo.data.TextItem
 import com.matteo.stilo.data.Tool
 import com.matteo.stilo.data.newItemId
 import com.matteo.stilo.ink.HandSynth
 import com.matteo.stilo.ink.InkEngine
+import com.matteo.stilo.ink.InkText
 import com.matteo.stilo.ink.PageRenderer
 import com.matteo.stilo.ink.ShapeOutline
 import com.matteo.stilo.ink.Shapes
+import com.matteo.stilo.ink.Tapes
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -164,7 +172,10 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
             positionEditor()
             if (magnifierOn && pen !is MoveBox) followView()
         }
-        view.onContent = { if (magnifierOn && it === mag.page) mag.invalidate() }
+        view.onContent = {
+            if (magnifierOn && it === mag.page) mag.invalidate()
+            if (it.meta.endless) askRoom(it)
+        }
         overlay.onDraftChanged = { if (magnifierOn) mag.invalidate() }
         mag.onBoxChanged = { reveal ->
             mag.page?.let { overlay.magBox = it to mag.box() }
@@ -178,6 +189,7 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         view.hintColor = hint
         view.deskColor = desk
         overlay.accent = accent
+        overlay.surface = surface
         mag.deskColor = desk
         mag.accent = accent
         mag.stripColor = surface
@@ -186,10 +198,48 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
     fun release() {
         finishText()
         clearSelection()
+        removeCallbacks(spread)
         wet.cancelUnfinishedStrokes()
         view.release()
         mag.release()
     }
+
+    // ---- Foglio infinito ----
+
+    private var crowded: PageState? = null
+
+    /** Allargarsi a sinistra o in alto sposta le coordinate di tutto: si aspetta che nessuno stia facendo niente. */
+    private val spread = object : Runnable {
+        override fun run() {
+            val page = crowded?.takeIf { it.loaded && it in doc.pages } ?: return
+            val busy = pen != null || targets.isNotEmpty() || fingers.isNotEmpty() || overlay.selection != null || editingText ||
+                overlay.ghosts != null || view.moving || !scroller.isFinished
+            if (busy) {
+                postDelayed(this, 300)
+                return
+            }
+            crowded = null
+            val before = PointF(page.tileX, page.tileY)
+            doc.makeRoom(page, RectF().also { r -> page.items.forEach { r.union(it.bounds) } }, shift = true)
+            val dx = page.tileX - before.x
+            val dy = page.tileY - before.y
+            if (dx == 0f && dy == 0f) return
+            overlay.hits.filter { it.page === page }.forEach { hit -> (hit.rects + hit.box).forEach { it.offset(dx, dy) } }
+            if (magnifierOn && mag.page === page) mag.shift(dx, dy)
+            overlay.invalidate()
+        }
+    }
+
+    private fun askRoom(page: PageState) {
+        crowded = page
+        removeCallbacks(spread)
+        postDelayed(spread, 300)
+    }
+
+    /** Parte di pagina inquadrata, senza uscire dal foglio. */
+    private fun shown(page: PageState) = RectF(
+        max(0f, px(page, 0f)), max(0f, py(page, 0f)), min(page.width, px(page, width.toFloat())), min(page.height, py(page, height.toFloat())),
+    )
 
     // ---- Lente ----
 
@@ -207,8 +257,8 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         magnifierOn = true
         magnifierTop = mag.panelTop.toInt()
         view.bottomInset = height - mag.panelTop
-        mag.setWidthQuietly(magWidth ?: page.width * 0.4f)
-        val x = page.width * 0.07f
+        mag.setWidthQuietly(magWidth ?: page.meta.span * 0.4f)
+        val x = (if (page.meta.endless) shown(page).left else 0f) + page.meta.span * 0.07f
         mag.lineStart = x
         mag.place(page, x, py(page, mag.panelTop * 0.3f))
     }
@@ -295,11 +345,11 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
 
     // ---- Ricerca ----
 
-    fun showHits(hits: List<SearchHit>, current: Int) {
+    fun showHits(hits: List<SearchHit>, current: Int, reveal: Boolean = true) {
         overlay.hits = hits
         val hit = hits.getOrNull(current)
         overlay.currentHit = hit
-        if (hit != null) view.reveal(hit.page, hit.box)
+        if (hit != null && reveal) view.reveal(hit.page, hit.box)
     }
 
     // ---- Testo dei PDF ----
@@ -464,6 +514,17 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
             return
         }
         requestUnbufferedDispatch(ev)
+        val ruler = overlay.ruler
+        if (ruler != null && (tool == Tool.PEN || (tool == Tool.SHAPE && store.value.shape == ShapeKind.LINE))) {
+            ruler.edge(x, y, RULER_REACH * density)?.let {
+                pen = RulerLine(page, ruler, it, x, y, tool)
+                return
+            }
+        }
+        if (ruler?.contains(x, y) == true) {
+            pen = MoveRuler(ruler, x, y)
+            return
+        }
         pen = when (tool) {
             Tool.PEN -> Writing(ev, i, page)
             Tool.ERASER -> Erasing(ev, i, page)
@@ -471,6 +532,7 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
             Tool.SHAPE -> DrawingShape(page, x, y)
             Tool.TEXT -> PlacingText(page, x, y, wasEditing)
             Tool.LASER -> Laser(x, y)
+            Tool.TAPE -> DrawingTape(page, x, y)
             Tool.HAND -> null
         }
     }
@@ -494,7 +556,9 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
     private fun effectiveColor(kind: PenKind, color: Int) =
         if (kind == PenKind.HIGHLIGHTER) color and 0x00FFFFFF or (InkEngine.HIGHLIGHT_ALPHA shl 24) else color
 
-    private fun shapeStroke(o: ShapeOutline, t: InkTarget): InkStroke {
+    private fun shapeStroke(
+        o: ShapeOutline, t: InkTarget, style: LineStyle = LineStyle.SOLID, fill: Int = 0, tape: Boolean = false,
+    ): InkStroke {
         val n = o.xy.size / 2
         val pts = FloatArray(n * InkStroke.STRIDE)
         for (i in 0 until n) {
@@ -504,6 +568,7 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         }
         return InkStroke(
             newItemId(), t.kind, t.color, t.size, t.sensitivity, t.smoothing, 0f, pts, shape = true, closed = o.closed,
+            style = style, fill = if (o.closed) fill else 0, tape = tape,
         )
     }
 
@@ -573,7 +638,9 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
 
         private fun snap() {
             val strokeId = id ?: return
-            val shape = Shapes.recognize(xy.copyOf(count)) ?: return
+            val drawn = xy.copyOf(count)
+            if (store.value.scribbleErase && Scribble.isScribble(drawn)) return
+            val shape = Shapes.recognize(drawn) ?: return
             targets.remove(strokeId)
             wet.cancelStroke(strokeId)
             id = null
@@ -685,9 +752,24 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
                 newItemId(), t.kind, t.color, t.size, t.sensitivity, t.smoothing, unit,
                 InkEngine.points(stroke), prebuilt = InkEngine.outline(stroke),
             )
-            if (ink.count > 0 && !ink.path.isEmpty) doc.append(t.page, snapToText(t.page, ink) ?: listOf(ink))
+            if (ink.count == 0 || ink.path.isEmpty) continue
+            val struck = scribbled(t.page, ink)
+            if (struck.isEmpty()) {
+                doc.append(t.page, snapToText(t.page, ink) ?: listOf(ink))
+            } else {
+                tick()
+                doc.replace(t.page, struck.associate { it.id to emptyList() })
+            }
         }
         wet.removeFinishedStrokes(strokes.keys)
+    }
+
+    /** I tratti che [ink] cancella scarabocchiandoci sopra. */
+    private fun scribbled(page: PageState, ink: InkStroke): List<InkStroke> {
+        if (!store.value.scribbleErase || ink.kind == PenKind.HIGHLIGHTER) return emptyList()
+        val under = page.items.filterIsInstance<InkStroke>().filter { !it.tape && RectF.intersects(it.bounds, ink.bounds) }
+        if (under.isEmpty()) return emptyList()
+        return Scribble.targets(Geometry.outline(ink), under.map { Scribble.Mark(Geometry.outline(it), it.closed) }).map { under[it] }
     }
 
     private inner class Erasing(
@@ -698,6 +780,10 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         private val radiusPx = settings.eraserRadius * density
         private var lx = f.px(ev.getX(i))
         private var ly = f.py(ev.getY(i))
+        private val tapes = page.items.filterIsInstance<InkStroke>().filter { it.tape }
+
+        /** Partendo da un nastro si tolgono solo nastri, interi: quello che c'è sotto non si vede e non si tocca. */
+        private val onTape = tapes.any { Geometry.covers(it, lx, ly) }
 
         init {
             erase(lx, ly)
@@ -705,21 +791,27 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         }
 
         private fun erase(x: Float, y: Float) {
+            if (!onTape && tapes.any { !page.tapes.isOpen(it.id) && Geometry.covers(it, x, y) }) {
+                lx = x
+                ly = y
+                return
+            }
             val r = radiusPx / f.k
             val area = RectF(min(lx, x) - r, min(ly, y) - r, max(lx, x) + r, max(ly, y) + r)
             var touched: RectF? = null
             val next = ArrayList<PageItem>(page.items.size)
             for (item in page.items) {
-                val candidate = item is InkStroke && RectF.intersects(area, item.bounds) &&
-                    (!settings.eraserHighlighterOnly || item.kind == PenKind.HIGHLIGHTER)
+                val candidate = item is InkStroke && item.tape == onTape && RectF.intersects(area, item.bounds) &&
+                    (onTape || !settings.eraserHighlighterOnly || item.kind == PenKind.HIGHLIGHTER)
                 if (!candidate) {
                     next += item
                     continue
                 }
                 item as InkStroke
-                val pieces: List<InkStroke>? = when (settings.eraserMode) {
-                    EraserMode.STROKE -> if (Geometry.touches(item, lx, ly, x, y, r)) emptyList() else null
-                    EraserMode.PRECISE -> Geometry.split(item, lx, ly, x, y, r)
+                val pieces: List<InkStroke>? = when {
+                    onTape -> if (Geometry.covers(item, x, y)) emptyList() else null
+                    settings.eraserMode == EraserMode.PRECISE -> Geometry.split(item, lx, ly, x, y, r)
+                    else -> if (Geometry.touches(item, lx, ly, x, y, r)) emptyList() else null
                 }
                 if (pieces == null) next += item else {
                     next += pieces
@@ -789,7 +881,8 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
 
     private fun itemAt(page: PageState, x: Float, y: Float): PageItem? {
         val r = 8 * density / view.scale
-        return page.items.lastOrNull { it is InkStroke && it.bounds.contains(x, y) && Geometry.touches(it, x, y, x, y, r) }
+        return page.items.lastOrNull { it is InkStroke && it.tape && Geometry.covers(it, x, y) }
+            ?: page.items.lastOrNull { it is InkStroke && it.bounds.contains(x, y) && Geometry.touches(it, x, y, x, y, r) }
             ?: page.items.lastOrNull { it !is InkStroke && it.bounds.contains(x, y) }
             // Una forma chiusa (rettangolo, cerchio…) si prende anche toccandola dentro, non solo sul bordo.
             ?: page.items.lastOrNull {
@@ -864,17 +957,97 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         private val target = currentTarget(page)
         private val x0 = px(page, x)
         private val y0 = py(page, y)
-        private val kind: ShapeKind = store.value.shape
+        private val settings = store.value
 
         override fun move(ev: MotionEvent, index: Int) {
-            val o = Shapes.drag(kind, x0, y0, px(page, ev.getX(index)), py(page, ev.getY(index)), target.size)
-            overlay.draft = page to shapeStroke(o, target)
+            val o = Shapes.drag(settings.shape, x0, y0, px(page, ev.getX(index)), py(page, ev.getY(index)), target.size)
+            overlay.draft = page to shapeStroke(o, target, settings.shapeStyle, settings.shapeFill.of(target.color))
         }
 
         override fun up(ev: MotionEvent, index: Int) {
             val s = overlay.draft?.second
             overlay.draft = null
             if (s != null && s.bounds.width() + s.bounds.height() > 6f + s.size * 2) doc.append(page, listOf(s))
+        }
+
+        override fun cancel() {
+            overlay.draft = null
+        }
+    }
+
+    /** Un tratto dritto lungo il bordo del righello, con la lunghezza scritta accanto alla penna. */
+    private inner class RulerLine(
+        private val page: PageState, private val ruler: Ruler, private val edge: Float, x: Float, y: Float, tool: Tool,
+    ) : PenAction {
+        private val target = currentTarget(page)
+        private val style = if (tool == Tool.SHAPE) store.value.shapeStyle else LineStyle.SOLID
+        private val across = edge + (if (edge < 0) -1 else 1) * target.size * view.scale / 2
+        private val from = ruler.point(ruler.along(x, y), across)
+
+        override fun move(ev: MotionEvent, index: Int) {
+            val to = ruler.point(ruler.along(ev.getX(index), ev.getY(index)), across)
+            val o = ShapeOutline(floatArrayOf(px(page, from[0]), py(page, from[1]), px(page, to[0]), py(page, to[1])), closed = false, isLine = true)
+            overlay.draft = page to shapeStroke(o, target, style)
+            val cm = hypot(o.xy[2] - o.xy[0], o.xy[3] - o.xy[1]) / OverlayView.CM
+            overlay.measure = OverlayView.Measure(to[0], to[1], str(R.string.length_cm, "%.1f".format(cm)))
+        }
+
+        override fun up(ev: MotionEvent, index: Int) {
+            val s = overlay.draft?.second
+            cancel()
+            if (s != null && s.bounds.width() + s.bounds.height() > 3f + s.size * 2) doc.append(page, listOf(s))
+        }
+
+        override fun cancel() {
+            overlay.draft = null
+            overlay.measure = null
+        }
+    }
+
+    private inner class MoveRuler(private val ruler: Ruler, private val x0: Float, private val y0: Float) : PenAction {
+        private var x = x0
+        private var y = y0
+        private var moved = false
+
+        override fun move(ev: MotionEvent, index: Int) {
+            if (!moved && hypot(ev.getX(index) - x0, ev.getY(index) - y0) < 6 * density) return
+            moved = true
+            moveRuler(ruler, ev.getX(index) - x, ev.getY(index) - y)
+            x = ev.getX(index)
+            y = ev.getY(index)
+        }
+
+        override fun up(ev: MotionEvent, index: Int) {
+            if (!moved) rulerTap(ruler, x0, y0)
+        }
+
+        override fun cancel() = Unit
+    }
+
+    /** Una striscia o un riquadro di nastro; un tocco su un nastro lo scopre o lo ricopre. */
+    private inner class DrawingTape(private val page: PageState, private val vx: Float, private val vy: Float) : PenAction {
+        private val settings = store.value
+        private val target = InkTarget(
+            page, PenKind.BALL, TapeColors[settings.tapeColor.mod(TapeColors.size)],
+            if (settings.tapeBox) 1f else TapeSizes[settings.tapeSize.mod(TapeSizes.size)], 0, 0,
+        )
+        private val x0 = px(page, vx)
+        private val y0 = py(page, vy)
+        private var moved = false
+
+        override fun move(ev: MotionEvent, index: Int) {
+            val x = ev.getX(index)
+            val y = ev.getY(index)
+            if (hypot(x - vx, y - vy) > 6 * density) moved = true
+            if (!moved) return
+            val kind = if (settings.tapeBox) ShapeKind.RECT else ShapeKind.LINE
+            overlay.draft = page to shapeStroke(Shapes.drag(kind, x0, y0, px(page, x), py(page, y), 0f), target, tape = true)
+        }
+
+        override fun up(ev: MotionEvent, index: Int) {
+            val s = overlay.draft?.second
+            overlay.draft = null
+            if (s != null) doc.append(page, listOf(s)) else if (!moved) flipTape(page, vx, vy)
         }
 
         override fun cancel() {
@@ -917,11 +1090,71 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         }
 
         override fun up(ev: MotionEvent, index: Int) {
-            if (!moved) tapAddZone(x0, y0)
+            if (!moved && !tapAddZone(x0, y0)) view.pageAt(x0, y0)?.let { flipTape(it, x0, y0) }
             view.settle()
         }
 
         override fun cancel() = view.settle()
+    }
+
+    // ---- Nastri ----
+
+    /** Tutti i nastri del quaderno sono scoperti (salvo quelli toccati dopo). */
+    var tapesOpen by mutableStateOf(false)
+        private set
+
+    private fun flipTape(page: PageState, x: Float, y: Float): Boolean {
+        val qx = px(page, x)
+        val qy = py(page, y)
+        val tape = page.items.lastOrNull { it is InkStroke && it.tape && Geometry.covers(it, qx, qy) } ?: return false
+        page.tapes = page.tapes.flip(tape.id)
+        view.invalidateRegion(page, tape.bounds)
+        mag.invalidate()
+        return true
+    }
+
+    fun openTapes(open: Boolean) {
+        tapesOpen = open
+        clearSelection()
+        for (p in doc.pages) {
+            p.tapes = Tapes(open)
+            if (p.loaded && p.items.any { it is InkStroke && it.tape }) view.invalidateRegion(p, RectF(0f, 0f, p.width, p.height))
+        }
+        mag.invalidate()
+    }
+
+    // ---- Righello ----
+
+    var rulerOn by mutableStateOf(false)
+        private set
+
+    fun toggleRuler() {
+        rulerOn = !rulerOn
+        overlay.ruler = if (!rulerOn) null else {
+            val visible = if (magnifierOn) mag.panelTop else height.toFloat()
+            Ruler(width / 2f, visible / 2f, RULER_HALF * density)
+        }
+    }
+
+    private fun moveRuler(r: Ruler, dx: Float, dy: Float) {
+        r.x = (r.x + dx).coerceIn(0f, width.toFloat())
+        r.y = (r.y + dy).coerceIn(0f, height.toFloat())
+        overlay.invalidate()
+    }
+
+    /** Un tocco sul quadrante azzera l'angolo, un doppio tocco altrove mette il righello dritto. */
+    private fun rulerTap(r: Ruler, x: Float, y: Float) {
+        val now = SystemClock.uptimeMillis()
+        val again = now - lastTap < 300 && hypot(x - lastTapPoint.x, y - lastTapPoint.y) < 40 * density
+        lastTap = if (again) 0 else now
+        lastTapPoint.set(x, y)
+        when {
+            r.onDial(x, y) -> r.resetZero()
+            again -> r.turnTo(if (r.degrees % 180f == 0f) 90f else 0f)
+            else -> return
+        }
+        tick()
+        overlay.invalidate()
     }
 
     private fun tapAddZone(x: Float, y: Float): Boolean {
@@ -942,6 +1175,9 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
     private var gesturePalm = false
     /** Il secondo dito è arrivato tardi: non è un tocco a due dita voluto, è una mano che si appoggia. */
     private var gestureStaggered = false
+    /** Il gesto è partito sul righello: un dito lo sposta, due lo ruotano. */
+    private var gestureRuler: Ruler? = null
+    private var rulerTurn = 0f
     private var zoomUnlocked = false
     private var spanStart = 0f
     private val downPoint = PointF()
@@ -974,6 +1210,13 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
             beginFinger(id, p, now)
             return
         }
+        val ruler = overlay.ruler?.takeIf { fingers.isEmpty() && overlay.hit(p.x, p.y) == null && it.contains(p.x, p.y) }
+        if (ruler != null) {
+            beginFinger(id, p, now)
+            gestureRuler = ruler
+            rulerTurn = ruler.degrees
+            return
+        }
         if (fingers.isEmpty() && (overlay.hit(p.x, p.y) != null || magBoxHit(p.x, p.y) ||
                 (store.value.fingerDraws && store.value.tool != Tool.HAND))
         ) {
@@ -997,6 +1240,7 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
             gestureMax = 0
             gesturePalm = false
             gestureStaggered = false
+            gestureRuler = null
             zoomUnlocked = false
             downPoint.set(p)
             velocity = VelocityTracker.obtain()
@@ -1011,6 +1255,13 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         if (fingers.size < 2) return 0f
         val (a, b) = fingers.values.take(2)
         return hypot(a.x - b.x, a.y - b.y)
+    }
+
+    /** Direzione della retta tra le prime due dita, in gradi. */
+    private fun direction(): Float {
+        if (fingers.size < 2) return 0f
+        val (a, b) = fingers.values.take(2)
+        return Math.toDegrees(atan2(b.y - a.y, b.x - a.x).toDouble()).toFloat()
     }
 
     private fun centroid() = PointF(
@@ -1033,6 +1284,7 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         velocity?.addMovement(ev)
         val c0 = centroid()
         val s0 = span()
+        val a0 = direction()
         for ((id, p) in fingers) {
             val i = ev.findPointerIndex(id)
             if (i >= 0) p.set(ev.getX(i), ev.getY(i))
@@ -1046,6 +1298,16 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
             if (fingers.size > 1 && !pinched && hypot(c1.x - c0.x, c1.y - c0.y) < 1.5f * density) return
             gestureMoved = true
             onCanvasTouched()
+        }
+        gestureRuler?.let { r ->
+            if (fingers.size > 1) {
+                var turn = direction() - a0
+                if (turn > 180f) turn -= 360f else if (turn < -180f) turn += 360f
+                rulerTurn += turn
+                if (r.turnTo(rulerTurn)) tick()
+            }
+            moveRuler(r, c1.x - c0.x, c1.y - c0.y)
+            return
         }
         view.panBy(c1.x - c0.x, c1.y - c0.y)
         if (fingers.size > 1 && s0 > 0 && s1 > 0) {
@@ -1068,6 +1330,11 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
             view.settle()
             return
         }
+        gestureRuler?.let { r ->
+            v?.recycle()
+            if (!gestureMoved && !canceled && quick && gestureMax == 1) rulerTap(r, ev.getX(i), ev.getY(i))
+            return
+        }
         if (!gestureMoved) {
             v?.recycle()
             // Annulla e ripeti con più dita solo se le dita arrivano insieme e la penna è ferma da un po'.
@@ -1086,11 +1353,17 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         val vx = v?.getXVelocity(id) ?: 0f
         v?.recycle()
         if (gestureMax == 1 && hypot(vx, vy) > 250 * density) fling(vx, vy) else view.settle()
+        val s = store.value
+        if (gestureMax == 1 && s.tool == Tool.PEN && !s.fingerDraws && !s.fingerOffered) onFingerStroke()
     }
 
     private fun tap(x: Float, y: Float) {
         onCanvasTouched()
         val now = SystemClock.uptimeMillis()
+        if (overlay.selection == null && editor == null && view.pageAt(x, y)?.let { flipTape(it, x, y) } == true) {
+            lastTap = 0
+            return
+        }
         if (now - lastTap < 300 && hypot(x - lastTapPoint.x, y - lastTapPoint.y) < 40 * density) {
             lastTap = 0
             pendingLink?.let(::removeCallbacks)
@@ -1158,6 +1431,7 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
                 if (ev.actionMasked == MotionEvent.ACTION_DOWN && pen != null) abandon()
                 if (isPen(ev.getToolType(i))) {
                     if (pen != null) return true
+                    if (!store.value.fingerOffered) store.update { it.copy(fingerOffered = true) }
                     dropFingers()
                     predictor.record(ev)
                     startPen(ev, i)
@@ -1325,6 +1599,11 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
             KeyEvent.KEYCODE_Y -> redo()
             KeyEvent.KEYCODE_C -> copySelection()
             KeyEvent.KEYCODE_V -> paste()
+            KeyEvent.KEYCODE_X -> {
+                copySelection()
+                deleteSelection()
+            }
+            KeyEvent.KEYCODE_F -> onSearchKey()
             KeyEvent.KEYCODE_D -> duplicateSelection()
             else -> return false
         } else when (ev.keyCode) {
@@ -1407,13 +1686,40 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         val s = overlay.selection ?: return
         val fresh = s.items.associate { item ->
             item.id to when (item) {
-                is InkStroke -> item.copy(color = effectiveColor(item.kind, color), prebuilt = item.path)
+                is InkStroke -> effectiveColor(item.kind, color).let { c ->
+                    item.copy(color = c, prebuilt = item.path, fill = ShapeFill.from(item.fill, item.color).of(c))
+                }
                 is TextItem -> item.copy(color = color)
                 is ImageItem -> item
             }
         }
         doc.replace(s.page, fresh.mapValues { listOf(it.value) })
         show(Selection(s.page, fresh.values.toList()))
+    }
+
+    /** Cambia contorno e riempimento delle figure selezionate; null lascia com'è. */
+    fun restyleSelection(style: LineStyle? = null, fill: ShapeFill? = null) {
+        val s = overlay.selection ?: return
+        val fresh = s.items.map { item ->
+            if (item !is InkStroke || !item.shape || item.tape) return@map item
+            item.copy(prebuilt = item.path, style = style ?: item.style, fill = fill?.of(item.color) ?: item.fill)
+        }
+        doc.replace(s.page, fresh.associate { it.id to listOf(it) })
+        show(Selection(s.page, fresh))
+    }
+
+    /** Mette [text] al posto della scrittura selezionata, in un solo passo di annulla. */
+    fun convertSelection(text: String) {
+        val s = overlay.selection ?: return
+        val ink = s.items.filter(InkText::readable)
+        val first = ink.firstOrNull() as InkStroke? ?: return
+        val box = RectF().also { r -> ink.forEach { r.union(it.bounds) } }
+        val item = TextItem(
+            newItemId(), text, box.left, box.top, (min(s.page.width - box.left, s.page.meta.span) - 12f).coerceAtLeast(60f),
+            InkText.textSize(InkText.strokes(ink)), first.color, false,
+        )
+        doc.replace(s.page, ink.associate { it.id to if (it === first) listOf(item) else emptyList() })
+        select(s.page, listOf(item))
     }
 
     private fun insertCopies(page: PageState, items: List<PageItem>, dx: Float, dy: Float) {
@@ -1432,6 +1738,10 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         val bottom = min(page.height, py(page, height.toFloat()))
         return Triple(page, x, (top + bottom) / 2)
     }
+
+    /** Un dito ha trascinato il foglio con la penna scelta, e una penna vera non si è mai vista. */
+    var onFingerStroke: () -> Unit = {}
+    var onSearchKey: () -> Unit = {}
 
     /** Chiamato quando si incolla un testo copiato altrove; null se non c'è niente da incollare. */
     var onPasteText: (String?) -> Unit = {}
@@ -1475,7 +1785,9 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
     private fun freeTop(page: PageState): Float {
         val top = max(0f, py(page, 0f))
         val bottom = min(page.height, py(page, height.toFloat()))
-        val used = page.items.filter { it.bounds.bottom > top && it.bounds.top < bottom }.maxOfOrNull { it.bounds.bottom }
+        val seen = if (page.meta.endless) shown(page) else null
+        val used = page.items.filter { it.bounds.bottom > top && it.bounds.top < bottom && (seen == null || RectF.intersects(seen, it.bounds)) }
+            .maxOfOrNull { it.bounds.bottom }
         return used ?: top
     }
 
@@ -1484,8 +1796,14 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
         val page = doc.pages.getOrNull(doc.currentPage)?.takeIf { it.loaded } ?: return null
         if (view.scale == 0f || width == 0) return null
         val template = page.meta.template.takeIf { page.meta.pdfAsset == null }
-        val first = HandSynth.place(template, page.width, page.height, freeTop(page), xh)
-        val next = HandSynth.place(template, page.width, page.height, 0f, xh)
+        val area = shown(page)
+        val free = min(area.width(), page.meta.span) - 24f * MM
+        fun place(top: Float) = if (!page.meta.fromCorner) HandSynth.place(template, page.width, page.height, top, xh)
+        else HandSynth.place(
+            template, free.coerceAtLeast(60f * MM), if (page.meta.endless) PageMeta.MAX_SIDE else page.height, top, xh, from = area.left + 12f * MM,
+        )
+        val first = place(freeTop(page))
+        val next = place(0f)
         val s = store.value
         val kind = s.pen.takeIf { it != PenKind.HIGHLIGHTER } ?: PenKind.FOUNTAIN
         val p = s.preset(kind)
@@ -1518,8 +1836,11 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
     fun insertText(text: String) {
         val page = doc.pages.getOrNull(doc.currentPage)?.takeIf { it.loaded } ?: return
         val s = store.value
-        val x = 40f
-        val item = TextItem(newItemId(), text.trimEnd(), x, min(freeTop(page) + 12f, page.height - 120f), page.width - x * 2, s.textSize, s.textColor, s.textBold)
+        val area = if (page.meta.endless) shown(page) else RectF(0f, 0f, page.width, page.height)
+        val item = TextItem(
+            newItemId(), text.trimEnd(), area.left + 40f, min(freeTop(page) + 12f, page.height - 120f),
+            (min(area.width(), page.meta.span) - 80f).coerceAtLeast(120f), s.textSize, s.textColor, s.textBold,
+        )
         clearSelection()
         doc.append(page, listOf(item))
         store.update { it.copy(tool = Tool.LASSO) }
@@ -1528,7 +1849,7 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
 
     fun placeImage(asset: String, w: Int, h: Int) {
         val (page, x, y) = target() ?: return
-        val k = min(page.width * 0.6f / w, page.height * 0.5f / h)
+        val k = min(page.meta.span * 0.6f / w, min(page.height, page.meta.span * 1.4f) * 0.5f / h)
         val item = ImageItem(newItemId(), asset, x, y, w * k, h * k)
         doc.append(page, listOf(item))
         store.update { it.copy(tool = Tool.LASSO) }
@@ -1562,7 +1883,7 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
             val size = store.value.textSize
             editX = qx.coerceAtMost(page.width - 60f)
             editY = qy - size * 0.6f
-            editWidth = page.width - editX - 20f
+            editWidth = if (page.meta.endless) min(page.width - editX - 20f, page.meta.span * 0.6f) else page.width - editX - 20f
         }
         val e = EditText(context).apply {
             background = null
@@ -1657,6 +1978,9 @@ class EditorHost(context: Context, val doc: NoteDocument, private val store: Set
 
     companion object {
         private const val HOLD_MS = 520L
+        /** Metà larghezza del righello e distanza dal bordo entro cui la penna lo segue, in dp. */
+        private const val RULER_HALF = 44f
+        private const val RULER_REACH = 14f
         private const val PALM_MS = 450L
         /** Annulla e ripeti con le dita solo dopo questo tempo senza penna. */
         private const val PEN_IDLE_MS = 700L

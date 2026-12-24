@@ -1,5 +1,5 @@
 <resources>
-    <color name="desk">#E6E9F1</color>
+    <color name="desk">#FBF8FF</color>
     <style name="Theme.Stilo" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/desk</item>
         <item name="android:windowSplashScreenBackground" tools:targetApi="31" xmlns:tools="http://schemas.android.com/tools">@color/desk</item>

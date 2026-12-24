@@ -191,7 +191,7 @@ fun PenProbeScreen(store: SettingsStore, onProbe: (((KeyEvent) -> Unit)?) -> Uni
         onDispose { onProbe(null) }
     }
     BackHandler(onBack = onClose)
-    Surface(Modifier.fillMaxSize(), color = scheme.background) {
+    Surface(Modifier.fillMaxSize()) {
         Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 ToolButton(StiloIcons.Back, str(R.string.close_test), onClick = onClose)
@@ -199,7 +199,7 @@ fun PenProbeScreen(store: SettingsStore, onProbe: (((KeyEvent) -> Unit)?) -> Uni
                 TextButton({ view.clear() }) { Text(str(R.string.clear)) }
             }
             Row(Modifier.weight(1f).padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Box(Modifier.weight(1f).clip(MaterialTheme.shapes.large).background(scheme.surface)) {
+                Box(Modifier.weight(1f).clip(MaterialTheme.shapes.large).background(scheme.surfaceContainerLow)) {
                     AndroidView({ view }, Modifier.fillMaxSize())
                     if (sample == null) {
                         Text(

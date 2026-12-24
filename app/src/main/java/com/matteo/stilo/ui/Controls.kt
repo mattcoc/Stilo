@@ -3,7 +3,19 @@ package com.matteo.stilo.ui
 import android.graphics.RectF
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,23 +45,35 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -70,6 +95,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -78,6 +104,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -86,6 +113,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.matteo.stilo.data.PageMeta
@@ -108,23 +136,47 @@ fun ToolButton(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Box(
-        modifier
-            .size(48.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(if (selected) scheme.primaryContainer else Color.Transparent)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            icon, contentDescription = label, modifier = Modifier.size(23.dp).alpha(if (enabled) 1f else 0.35f),
-            tint = tint ?: if (selected) scheme.onPrimaryContainer else scheme.onSurface,
-        )
+    val touch = remember { MutableInteractionSource() }
+    val pressed by touch.collectIsPressedAsState()
+    // Da tondo, quando è scelto, si fa quasi quadrato. Sotto il dito l'icona si stringe e rimbalza.
+    val corner by animateDpAsState(if (pressed) 9.dp else if (selected) 12.dp else 20.dp, spring(0.6f, 800f), label = "angolo")
+    val squeeze by animateFloatAsState(if (pressed) 0.84f else 1f, spring(0.45f, 700f), label = "pressione")
+    val container by animateColorAsState(scheme.secondaryContainer.copy(alpha = if (selected) 1f else 0f), tween(180), label = "sfondo")
+    IconButton(
+        onClick, modifier.semantics { if (selected) this.selected = true }, enabled, interactionSource = touch,
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = container,
+            contentColor = tint ?: if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+        ),
+        shape = RoundedCornerShape(corner),
+    ) { Icon(icon, label, Modifier.graphicsLayer { scaleX = squeeze; scaleY = squeeze }) }
+}
+
+/** Cambio di contenuto: il nuovo entra salendo, il vecchio svanisce. */
+fun <S> AnimatedContentTransitionScope<S>.rise(): ContentTransform =
+    fadeIn(tween(170, 50)) + slideInVertically(spring(0.75f, 700f)) { it / 3 } togetherWith fadeOut(tween(80)) using SizeTransform(clip = false)
+
+/** Comparsa con un piccolo rimbalzo. */
+@Composable
+fun Modifier.popIn(): Modifier {
+    val pop = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { pop.animateTo(1f, spring(0.65f, 700f)) }
+    return graphicsLayer {
+        alpha = (pop.value * 1.6f).coerceIn(0f, 1f)
+        scaleX = 0.8f + 0.2f * pop.value
+        scaleY = scaleX
     }
 }
 
+/** Altezza delle righe di comandi sopra il foglio. */
+val BarHeight = 44.dp
+
+/** Pulsanti più vicini, per lasciare spazio al foglio. */
 @Composable
-fun VerticalRule(height: Dp = 28.dp) {
+fun Compact(content: @Composable () -> Unit) = CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp, content = content)
+
+@Composable
+fun VerticalRule(height: Dp = 22.dp) {
     Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(height).background(MaterialTheme.colorScheme.outlineVariant))
 }
 
@@ -158,7 +210,6 @@ fun Popover(state: PopoverState, width: Dp = 300.dp, content: @Composable Column
     DropdownMenu(
         expanded = state.open, onDismissRequest = state::close, shape = MaterialTheme.shapes.large,
         properties = PopupProperties(focusable = false),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(Modifier.width(width).padding(horizontal = 18.dp, vertical = 10.dp), content = content)
     }
@@ -166,22 +217,17 @@ fun Popover(state: PopoverState, width: Dp = 300.dp, content: @Composable Column
 
 @Composable
 fun Menu(open: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    DropdownMenu(
-        expanded = open, onDismissRequest = onDismiss, shape = MaterialTheme.shapes.medium,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer, content = content,
-    )
+    DropdownMenu(open, onDismiss, shape = MaterialTheme.shapes.large, content = content)
 }
 
 @Composable
 fun MenuItem(label: String, icon: ImageVector? = null, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val red = MaterialTheme.colorScheme.error
     DropdownMenuItem(
-        text = { Text(label, color = color, style = MaterialTheme.typography.bodyMedium) },
-        leadingIcon = {
-            if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = color)
-            else Spacer(Modifier.size(20.dp))
-        },
-        enabled = enabled, onClick = onClick, modifier = Modifier.widthIn(min = 240.dp, max = 320.dp).alpha(if (enabled) 1f else 0.4f),
+        text = { Text(label) },
+        leadingIcon = { if (icon != null) Icon(icon, null) else Spacer(Modifier.size(24.dp)) },
+        enabled = enabled, onClick = onClick, modifier = Modifier.widthIn(min = 240.dp, max = 320.dp),
+        colors = if (danger) MenuDefaults.itemColors(textColor = red, leadingIconColor = red) else MenuDefaults.itemColors(),
     )
 }
 
@@ -196,7 +242,14 @@ fun Swatch(color: Color, selected: Boolean, label: String, size: Dp = 26.dp, onC
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) Box(Modifier.size(size + 8.dp).border(2.dp, scheme.primary, CircleShape))
+        val ring by animateFloatAsState(if (selected) 1f else 0f, spring(0.55f, 700f), label = "anello")
+        Box(
+            Modifier.size(size + 8.dp).graphicsLayer {
+                alpha = ring.coerceIn(0f, 1f)
+                scaleX = 0.7f + 0.3f * ring
+                scaleY = scaleX
+            }.border(2.dp, scheme.primary, CircleShape),
+        )
         Box(
             Modifier.size(size).clip(CircleShape).background(color)
                 .border(1.dp, scheme.onSurface.copy(alpha = if (LocalExtras.current.dark) 0.45f else 0.14f), CircleShape),
@@ -204,19 +257,27 @@ fun Swatch(color: Color, selected: Boolean, label: String, size: Dp = 26.dp, onC
     }
 }
 
+/** Una misura da scegliere, mostrata con un disegno. */
+@Composable
+fun SizeButton(selected: Boolean, label: String, onClick: () -> Unit, content: @Composable BoxScope.() -> Unit) {
+    val container by animateColorAsState(
+        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (selected) 1f else 0f), tween(180), label = "sfondo",
+    )
+    Box(
+        Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(container)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center, content = content,
+    )
+}
+
 /** Spessore rappresentato da un segno vero, non da un numero. */
 @Composable
 fun WidthButton(width: Float, color: Color, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .size(38.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(if (selected) scheme.primaryContainer else Color.Transparent)
-            .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = str(R.string.thickness_x, mm(width)) },
-        contentAlignment = Alignment.Center,
-    ) {
+    SizeButton(selected, str(R.string.thickness_x, mm(width)), onClick) {
         Canvas(Modifier.size(22.dp)) {
             val w = (width * 1.15f).dp.toPx().coerceIn(1.2.dp.toPx(), 16.dp.toPx())
             val inset = w / 2
@@ -235,9 +296,12 @@ fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<F
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        val touch = remember { MutableInteractionSource() }
         Slider(
-            value, onChange, valueRange = range, steps = steps,
-            modifier = Modifier.height(36.dp).semantics { contentDescription = label },
+            value, onChange, valueRange = range, steps = steps, interactionSource = touch,
+            modifier = Modifier.height(32.dp).semantics { contentDescription = label },
+            thumb = { SliderDefaults.Thumb(touch, thumbSize = DpSize(4.dp, 24.dp)) },
+            track = { SliderDefaults.Track(it, Modifier.height(8.dp)) },
         )
     }
 }
@@ -257,31 +321,24 @@ fun SwitchRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 14.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyMedium)
-            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked, onCheckedChange = null)
+        Switch(
+            checked, onCheckedChange = null,
+            thumbContent = if (checked) ({ Icon(StiloIcons.Check, null, Modifier.size(SwitchDefaults.IconSize)) }) else null,
+        )
     }
 }
 
 @Composable
 fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Row(modifier.clip(MaterialTheme.shapes.small).background(scheme.surfaceVariant).padding(3.dp)) {
-        for (o in options) {
-            val on = o == selected
-            Box(
-                Modifier.weight(1f).height(40.dp).clip(MaterialTheme.shapes.extraSmall)
-                    .background(if (on) scheme.primary else Color.Transparent)
-                    .selectable(on, role = Role.RadioButton) { onSelect(o) }
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label(o), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center, color = if (on) scheme.onPrimary else scheme.onSurfaceVariant,
-                )
-            }
+    SingleChoiceSegmentedButtonRow(modifier) {
+        options.forEachIndexed { i, o ->
+            SegmentedButton(
+                o == selected, { onSelect(o) }, SegmentedButtonDefaults.itemShape(i, options.size),
+                contentPadding = PaddingValues(horizontal = 8.dp), icon = {},
+            ) { Text(label(o), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -373,20 +430,22 @@ fun PaperPreview(template: PaperTemplate, tone: PaperTone, w: Float, h: Float, m
 @Composable
 fun PaperPicker(
     template: PaperTemplate, tone: PaperTone, w: Float, h: Float, onTemplate: (PaperTemplate) -> Unit, onTone: (PaperTone) -> Unit,
+    endless: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     Segmented(PaperTone.entries, tone, { it.label }, Modifier.fillMaxWidth(), onTone)
     Spacer(Modifier.height(12.dp))
     FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp), maxItemsInEachRow = 4) {
         for (t in PaperTemplate.entries) {
+            if (endless && !t.repeats) continue
             val on = t == template
             Column(
-                Modifier.weight(1f).clip(MaterialTheme.shapes.small).selectable(on, role = Role.RadioButton) { onTemplate(t) },
+                Modifier.weight(1f).clip(MaterialTheme.shapes.medium).selectable(on, role = Role.RadioButton) { onTemplate(t) },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
-                    Modifier.fillMaxWidth().height(84.dp).clip(MaterialTheme.shapes.small)
-                        .border(if (on) 2.5.dp else 1.dp, if (on) scheme.primary else scheme.outlineVariant, MaterialTheme.shapes.small)
+                    Modifier.fillMaxWidth().height(84.dp).clip(MaterialTheme.shapes.medium)
+                        .border(if (on) 3.dp else 1.dp, if (on) scheme.primary else scheme.outlineVariant, MaterialTheme.shapes.medium)
                         .background(Color(tone.paper)),
                 ) {
                     // Porzione ingrandita: a pagina intera righe e quadretti non si distinguerebbero.
@@ -429,7 +488,7 @@ fun TextPrompt(title: String, label: String, initial: String, confirm: String, o
     val ok = value.text.isNotBlank()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+        title = { Text(title) },
         text = {
             OutlinedTextField(
                 value, { value = it }, label = { Text(label) }, singleLine = true,
@@ -438,7 +497,7 @@ fun TextPrompt(title: String, label: String, initial: String, confirm: String, o
                 keyboardActions = KeyboardActions(onDone = { if (ok) onConfirm(value.text.trim()) }),
             )
         },
-        confirmButton = { Button({ onConfirm(value.text.trim()) }, enabled = ok) { Text(confirm) } },
+        confirmButton = { TextButton({ onConfirm(value.text.trim()) }, enabled = ok) { Text(confirm) } },
         dismissButton = { TextButton(onDismiss) { Text(str(R.string.cancel)) } },
     )
 }
@@ -447,15 +506,10 @@ fun TextPrompt(title: String, label: String, initial: String, confirm: String, o
 fun Confirm(title: String, body: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+        title = { Text(title) },
         text = { Text(body) },
         confirmButton = {
-            Button(
-                onConfirm,
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError,
-                ),
-            ) { Text(confirm) }
+            TextButton(onConfirm, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(confirm) }
         },
         dismissButton = { TextButton(onDismiss) { Text(str(R.string.cancel)) } },
     )
@@ -463,9 +517,6 @@ fun Confirm(title: String, body: String, confirm: String, onDismiss: () -> Unit,
 
 /** Inchiostro leggibile su un colore di fondo qualsiasi. */
 fun onColor(c: Color) = if (c.luminance() > 0.45f) Color(0xFF171B2B) else Color.White
-
-@Composable
-fun quietClick(onClick: () -> Unit) = Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
@@ -476,34 +527,22 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 fun SettingsSectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        modifier.padding(start = 4.dp, bottom = 8.dp),
+        modifier.padding(start = 16.dp, bottom = 8.dp),
         style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.primary,
     )
 }
 
 @Composable
 fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = LocalExtras.current.dark
-    Surface(
-        modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = if (dark) scheme.surfaceContainer else scheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = if (dark) 0.45f else 0.6f)),
-    ) {
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceBright) {
         Column(content = content)
     }
 }
 
+/** Le righe di una scheda si staccano lasciando vedere il fondo della finestra. */
 @Composable
-fun SettingsDivider() {
-    HorizontalDivider(
-        Modifier.padding(horizontal = 16.dp),
-        thickness = 1.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-    )
-}
+fun SettingsDivider() = HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.surfaceContainer)
 
 @Composable
 fun SettingsSwitchRow(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
@@ -535,8 +574,8 @@ fun SettingsActionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = tint ?: scheme.onSurface)
-            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = tint ?: scheme.onSurface)
+            if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         }
         if (trailingIcon != null) {
             Icon(trailingIcon, null, Modifier.size(18.dp), tint = tint ?: scheme.onSurfaceVariant)
@@ -552,12 +591,12 @@ fun SettingsStatusBanner(
     busy: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val accent = if (isError) scheme.error else scheme.primary
+    val accent = if (isError) scheme.onErrorContainer else scheme.onSecondaryContainer
     Row(
         modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .background(accent.copy(alpha = if (LocalExtras.current.dark) 0.14f else 0.09f))
+            .background(if (isError) scheme.errorContainer else scheme.secondaryContainer)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -576,9 +615,9 @@ fun CenterMessage(title: String, body: String, modifier: Modifier = Modifier, ac
     Column(
         modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Text(
-            body, Modifier.padding(top = 8.dp, bottom = 20.dp).fillMaxWidth().widthIn(max = 380.dp), style = MaterialTheme.typography.bodyMedium,
+            body, Modifier.padding(top = 8.dp, bottom = 20.dp).widthIn(max = 380.dp).fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
         action()

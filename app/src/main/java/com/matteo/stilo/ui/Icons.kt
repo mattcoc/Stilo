@@ -29,10 +29,11 @@ object StiloIcons {
     val Plus by lazy { icon("plus", "M12 5v14", "M5 12h14") }
     val AddPage by lazy { icon("addpage", "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z", "M14 3v5h5", "M12 12v5", "M9.5 14.5h5") }
     val Share by lazy { icon("share", "M12 15V3", "M8 7l4-4 4 4", "M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7") }
-    val More by lazy { icon("more", "M12 5.5v.01", "M12 12v.01", "M12 18.5v.01", filled = true) }
+    val More by lazy { icon("more", "M4.600 12a.9.9 0 1 0 1.800 0a.9.9 0 1 0-1.800 0", "M11.100 12a.9.9 0 1 0 1.800 0a.9.9 0 1 0-1.800 0", "M17.600 12a.9.9 0 1 0 1.800 0a.9.9 0 1 0-1.800 0") }
     val Search by lazy { icon("search", "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14", "M20 20l-4-4") }
     val Close by lazy { icon("close", "M18 6L6 18", "M6 6l12 12") }
     val Check by lazy { icon("check", "M20 6.5L9.5 17 4 11.5") }
+    val SelectAll by lazy { icon("select-all", "M4 8V5.500A1.500 1.500 0 0 1 5.500 4H8", "M16 4h2.500A1.500 1.500 0 0 1 20 5.500V8", "M20 16v2.500a1.500 1.500 0 0 1-1.500 1.500H16", "M8 20H5.500A1.500 1.500 0 0 1 4 18.500V16", "M8.500 12.200l2.500 2.500 4.500-5") }
     val Star by lazy { icon("star", STAR) }
     val StarFilled by lazy { icon("starfilled", STAR, filled = true) }
     val Bookmark by lazy { icon("bookmark", "M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z") }
@@ -73,10 +74,19 @@ object StiloIcons {
     val Rect by lazy { icon("rect", "M4 6h16v12H4z") }
     val Ellipse by lazy { icon("ellipse", "M12 6c5 0 8.500 2.700 8.500 6S17 18 12 18s-8.500-2.700-8.500-6S7 6 12 6z") }
     val Triangle by lazy { icon("triangle", "M12 5l8.500 14h-17z") }
+    val Dashes by lazy { icon("dashes", "M4 6.500h16", "M4 12h3.200", "M10.400 12h3.200", "M16.800 12H20", "M4 17.500h.01", "M8 17.500h.01", "M12 17.500h.01", "M16 17.500h.01", "M20 17.500h.01") }
+    val Tape by lazy { icon("tape", "M5 4.500h9", "M3.500 8.500h17v7h-17z", "M7.500 15.500l3-7", "M13 15.500l3-7", "M5 19.500h6") }
+    val Eye by lazy { icon("eye", "M3 12c2.300-4 5.300-6 9-6s6.700 2 9 6c-2.300 4-5.300 6-9 6s-6.700-2-9-6z", "M12 9.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5") }
+    val Ruler by lazy { icon("ruler", "M3.500 16L16 3.500l4.500 4.500L8 20.500z", "M7 12.500l1.700 1.700", "M9.800 9.700l2.600 2.600", "M12.600 6.900l1.700 1.700") }
+    val ToText by lazy { icon("totext", "M4 8V5.500A1.500 1.500 0 0 1 5.500 4H8", "M16 4h2.500A1.500 1.500 0 0 1 20 5.500V8", "M20 16v2.500a1.500 1.500 0 0 1-1.500 1.500H16", "M8 20H5.500A1.500 1.500 0 0 1 4 18.500V16", "M8.500 9.500V8h7v1.500", "M12 8v8") }
+    val Camera by lazy { icon("camera", "M5 7.500h2.500L9 5h6l1.500 2.500H19A1.500 1.500 0 0 1 20.500 9v8.500A1.500 1.500 0 0 1 19 19H5a1.500 1.500 0 0 1-1.500-1.500V9A1.500 1.500 0 0 1 5 7.500z", "M12 9.700a3.300 3.300 0 1 0 0 6.600a3.300 3.300 0 1 0 0-6.600") }
+    val Outline by lazy { icon("outline", "M9 6h11", "M9 12h11", "M9 18h7", "M4.500 6h.01", "M4.500 12h.01", "M4.500 18h.01") }
     val Bold by lazy { icon("bold", "M7 5h6a3.500 3.500 0 0 1 0 7H7z", "M7 12h7a3.500 3.500 0 0 1 0 7H7z") }
     val Minus by lazy { icon("minus", "M5 12h14") }
     val Sort by lazy { icon("sort", "M4 7h16", "M4 12h10", "M4 17h5") }
     val Backup by lazy { icon("backup", "M4 5h16v4H4z", "M5.500 9v9.500A1.500 1.500 0 0 0 7 20h10a1.500 1.500 0 0 0 1.500-1.500V9", "M12 12v5", "M9.500 14.800L12 17.300l2.500-2.500") }
+    val Eraser by lazy { icon("eraser", "M8.500 19.500l-4-4a1.700 1.700 0 0 1 0-2.400L13 4.600a1.700 1.700 0 0 1 2.400 0l4 4a1.700 1.700 0 0 1 0 2.400L11 19.500z", "M8.700 8.900l6.500 6.500", "M8.500 19.500H20") }
+    val Marker by lazy { icon("marker", "M9.500 11.500L16 4.500l4 4-7 6.500z", "M9.500 11.500l-2.700 3 3 3 3.200-2.500", "M7.500 15.200L4 19.500h4.500l1.300-2", "M13.500 19.500H20") }
     val Pen by lazy { icon("pen", "M12 20.500l-4-8 2.500-8h3l2.500 8z", "M12 20.500V13", "M10.500 4.500V3h3v1.500") }
 
     private const val STAR = "M12 3.800l2.500 5.200 5.700.8-4.100 4 1 5.700L12 16.800l-5.100 2.700 1-5.700-4.100-4 5.700-.8z"

@@ -4,11 +4,13 @@ import com.matteo.stilo.data.HandCodec
 import com.matteo.stilo.data.HandStyle
 import com.matteo.stilo.data.HandWord
 import com.matteo.stilo.data.InkStroke
+import com.matteo.stilo.data.MM
 import com.matteo.stilo.data.PaperTemplate
 import com.matteo.stilo.data.PenKind
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot
+import kotlin.math.round
 import kotlin.random.Random
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -159,6 +161,19 @@ class HandwritingTest {
     }
 
     private val sheet = HandSynth.place(PaperTemplate.LINES, 595f, 842f, 0f, xh)
+
+    @Test
+    fun nelFoglioInfinitoSiParteDaDoveSiGuarda() {
+        val grid = HandSynth.place(PaperTemplate.GRID5, 500f, 14_400f, 2000f, xh, from = 3001f)
+        val g = 5f * MM
+        assertTrue("a sinistra di ciò che si vede", grid.x >= 3001f && grid.x < 3001f + g)
+        assertEquals("colonna", 0f, abs(grid.x / g - round(grid.x / g)), 1e-2f)
+        assertEquals("riga", 0f, abs(grid.baseline / g - round(grid.baseline / g)), 1e-2f)
+        assertTrue(grid.baseline > 2000f)
+        val lines = HandSynth.place(PaperTemplate.LINES, 500f, 14_400f, 0f, xh, from = 40f)
+        val row = (lines.baseline - 4f * MM) / (8f * MM)
+        assertEquals("sulle righe del foglio senza margini", 0f, abs(row - round(row)), 1e-3f)
+    }
 
     @Test
     fun `scrive parole mai viste restando sulle righe`() {

@@ -423,15 +423,19 @@ class HandSynth(private val style: HandStyle) {
 
         /**
          * Dove scrivere sulla pagina a partire da [visTop], con lettere alte [xh]. Sulla carta a righe o
-         * a quadretti la linea di base coincide con le righe stampate.
+         * a quadretti la linea di base coincide con le righe stampate. In un foglio senza margini si parte da
+         * [from] e [pageW] è quanto spazio c'è da lì.
          */
-        fun place(template: PaperTemplate?, pageW: Float, pageH: Float, visTop: Float, xh: Float): Layout {
-            var left = 15f * MM
+        fun place(template: PaperTemplate?, pageW: Float, pageH: Float, visTop: Float, xh: Float, from: Float? = null): Layout {
+            var left = if (from != null) 0f else 15f * MM
             var firstRow = 0f
             var bottom = pageH - 12f * MM
             val step: Float? = when (template) {
                 // Le stesse misure con cui PageRenderer disegna le righe e il margine.
-                PaperTemplate.LINES -> {
+                PaperTemplate.LINES -> if (from != null) {
+                    firstRow = 4f * MM
+                    8f * MM
+                } else {
                     left = 27f * MM
                     firstRow = 28f * MM
                     8f * MM
@@ -444,14 +448,15 @@ class HandSynth(private val style: HandStyle) {
                 }
                 PaperTemplate.GRID5, PaperTemplate.GRID4 -> {
                     val g = if (template == PaperTemplate.GRID5) 5f * MM else 4f * MM
-                    firstRow = (pageH % g) / 2
+                    firstRow = if (from != null) 0f else (pageH % g) / 2
                     val col = (pageW % g) / 2
-                    left = col + g * ceil((15f * MM - col) / g)
+                    left = if (from != null) g * ceil(from / g) else col + g * ceil((15f * MM - col) / g)
                     g
                 }
                 else -> null
             }
-            val width = pageW - 12f * MM - left
+            if (from != null) left = max(left, from)
+            val width = if (from != null) pageW else pageW - 12f * MM - left
             val tall = xh * 2.1f
             if (step == null) {
                 val height = xh * 3.3f

@@ -6,8 +6,11 @@ import android.graphics.BitmapShader
 import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
@@ -18,6 +21,7 @@ import android.util.Log
 import android.util.LruCache
 import com.matteo.stilo.data.ImageItem
 import com.matteo.stilo.data.InkStroke
+import com.matteo.stilo.data.LineStyle
 import com.matteo.stilo.data.MM
 import com.matteo.stilo.data.PageItem
 import com.matteo.stilo.data.PageMeta
@@ -75,6 +79,15 @@ class AssetStore(val dir: File) {
 }
 
 /**
+ * Quali nastri di una pagina sono scoperti: [open] vale per tutti, [flipped] sono le eccezioni. Non si
+ * salva: riaprendo il quaderno le risposte sono di nuovo coperte.
+ */
+class Tapes(val open: Boolean = false, val flipped: Set<Long> = emptySet()) {
+    fun isOpen(id: Long) = open != (id in flipped)
+    fun flip(id: Long) = Tapes(open, if (id in flipped) flipped - id else flipped + id)
+}
+
+/**
  * Disegna il contenuto di una pagina su qualsiasi Canvas (schermo, bitmap o PDF), in punti.
  * Un'istanza non è condivisibile tra thread. [forPdf] va attivato quando si scrive in un PDF.
  */
@@ -101,23 +114,32 @@ class PageRenderer(private val assets: AssetStore, private val forPdf: Boolean =
         if (meta.pdfAsset == null) drawTemplate(c, meta, region)
     }
 
-    fun drawItems(c: Canvas, meta: PageMeta, items: List<PageItem>, region: RectF?, hidden: Set<Long> = emptySet()) {
-        // Immagini sotto, poi testi e infine inchiostro: si scrive sempre "sopra" a ciò che si incolla.
-        for (layer in 0..2) for (item in items) {
-            val l = when (item) {
-                is ImageItem -> 0
-                is TextItem -> 1
-                is InkStroke -> 2
+    fun drawItems(
+        c: Canvas, meta: PageMeta, items: List<PageItem>, region: RectF?, hidden: Set<Long> = emptySet(), tapes: Tapes = Tapes(),
+    ) {
+        // Immagini sotto, poi l'interno delle forme, i testi e infine l'inchiostro: si scrive sempre "sopra".
+        for (layer in 0..3) for (item in items) {
+            val here = when (item) {
+                is ImageItem -> layer == 0
+                is TextItem -> layer == 2
+                is InkStroke -> layer == 3 || (layer == 1 && item.fill != 0)
             }
-            if (l != layer || item.id in hidden) continue
+            if (!here || item.id in hidden) continue
             if (region != null && !RectF.intersects(region, item.bounds)) continue
-            drawItem(c, item, meta.tone.dark)
+            if (layer == 1) drawFill(c, item as InkStroke, meta.tone.dark) else drawItem(c, item, meta.tone.dark, tapes)
         }
     }
 
-    fun drawItem(c: Canvas, item: PageItem, darkPaper: Boolean) {
+    private fun drawFill(c: Canvas, s: InkStroke, darkPaper: Boolean) {
+        fill.color = s.fill
+        fill.blendMode = if (s.kind == PenKind.HIGHLIGHTER && !darkPaper) BlendMode.MULTIPLY else null
+        c.drawPath(s.path, fill)
+        fill.blendMode = null
+    }
+
+    fun drawItem(c: Canvas, item: PageItem, darkPaper: Boolean, tapes: Tapes = Tapes()) {
         when (item) {
-            is InkStroke -> drawStroke(c, item, darkPaper)
+            is InkStroke -> if (item.tape) drawTape(c, item, tapes.isOpen(item.id)) else drawStroke(c, item, darkPaper)
             is ImageItem -> {
                 val bmp = assets.image(item.asset) ?: return
                 c.save()
@@ -155,8 +177,59 @@ class PageRenderer(private val assets: AssetStore, private val forPdf: Boolean =
             }
             else -> Unit
         }
-        if (forPdf && s.kind == PenKind.PENCIL) drawGrainCrop(c, s) else c.drawPath(s.path, ink)
+        if (s.style != LineStyle.SOLID) ink.pathEffect = dashes(s.style, s.size)
+        when {
+            s.style != LineStyle.SOLID && s.isArrow -> drawDashedArrow(c, s)
+            forPdf && s.kind == PenKind.PENCIL -> drawGrainCrop(c, s)
+            else -> c.drawPath(s.path, ink)
+        }
+        ink.pathEffect = null
     }
+
+    /** Le estremità sono tonde e allungano ogni tratto di [w]: i vuoti ne tengono conto. */
+    private fun dashes(style: LineStyle, w: Float) = when (style) {
+        LineStyle.DOTTED -> DashPathEffect(floatArrayOf(0.01f, w * 1.2f + 2.4f), 0f)
+        else -> DashPathEffect(floatArrayOf(w * 2 + 4f, w * 1.6f + 3.4f), 0f)
+    }
+
+    private fun drawDashedArrow(c: Canvas, s: InkStroke) {
+        c.drawLine(s.x(0), s.y(0), s.x(1), s.y(1), ink)
+        ink.pathEffect = null
+        scratch.rewind()
+        scratch.moveTo(s.x(2), s.y(2))
+        scratch.lineTo(s.x(1), s.y(1))
+        scratch.lineTo(s.x(4), s.y(4))
+        c.drawPath(scratch, ink)
+    }
+
+    /** Coperto è una striscia di carta colorata; scoperto ne resta solo il bordo, per ritrovarla. */
+    private fun drawTape(c: Canvas, s: InkStroke, open: Boolean) {
+        tape.style = if (s.closed) Paint.Style.FILL else Paint.Style.STROKE
+        tape.strokeWidth = s.size
+        tape.shader = null
+        if (open) {
+            tape.color = s.color and 0x00FFFFFF or 0x2E000000
+            c.drawPath(s.path, tape)
+            return
+        }
+        tape.color = Color.BLACK
+        tape.shader = stripes(s.color)
+        c.drawPath(s.path, tape)
+    }
+
+    private fun stripes(color: Int) = stripeShaders.getOrPut(color) {
+        val light = blend(color, Color.WHITE, 0.16f)
+        LinearGradient(0f, 0f, 5f, 5f, intArrayOf(color, color, light, light), floatArrayOf(0f, 0.5f, 0.5f, 1f), Shader.TileMode.REPEAT)
+    }
+
+    private fun blend(a: Int, b: Int, t: Float): Int {
+        fun mix(x: Int, y: Int) = (x + (y - x) * t).toInt()
+        return Color.argb(Color.alpha(a), mix(Color.red(a), Color.red(b)), mix(Color.green(a), Color.green(b)), mix(Color.blue(a), Color.blue(b)))
+    }
+
+    private val tape = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND }
+    private val stripeShaders = HashMap<Int, LinearGradient>()
+    private val scratch = Path()
 
     /**
      * Il PDF non sa esprimere la trama colorata della matita: Android la sostituirebbe con un'immagine
@@ -189,21 +262,23 @@ class PageRenderer(private val assets: AssetStore, private val forPdf: Boolean =
     private fun drawTemplate(c: Canvas, meta: PageMeta, r: RectF) {
         val w = meta.width
         val h = meta.height
+        val corner = meta.fromCorner
         line.color = meta.tone.line
         line.strokeWidth = 0.6f
         when (meta.template) {
             PaperTemplate.BLANK -> Unit
             PaperTemplate.LINES -> {
-                rows(c, r, 28f * MM, h - 10f * MM, 8f * MM, 0f, w)
+                rows(c, r, (if (corner) 4f else 28f) * MM, if (corner) h else h - 10f * MM, 8f * MM, 0f, w)
+                if (corner) return
                 line.color = meta.tone.accent
                 c.drawLine(24f * MM, 0f, 24f * MM, h, line)
             }
-            PaperTemplate.GRID5 -> grid(c, r, w, h, 5f * MM)
-            PaperTemplate.GRID4 -> grid(c, r, w, h, 4f * MM)
+            PaperTemplate.GRID5 -> grid(c, r, w, h, 5f * MM, corner)
+            PaperTemplate.GRID4 -> grid(c, r, w, h, 4f * MM, corner)
             PaperTemplate.DOTS -> {
                 val step = 5f * MM
-                val ox = (w % step) / 2
-                val oy = (h % step) / 2
+                val ox = if (corner) 0f else (w % step) / 2
+                val oy = if (corner) 0f else (h % step) / 2
                 fill.color = meta.tone.line
                 var y = oy + step * ceil((r.top - 1f - oy) / step)
                 while (y < minOf(r.bottom + 1f, h)) {
@@ -226,9 +301,10 @@ class PageRenderer(private val assets: AssetStore, private val forPdf: Boolean =
             }
             PaperTemplate.MUSIC -> {
                 val gap = 2f * MM
-                var y = 22f * MM
-                while (y + 4 * gap < h - 12f * MM) {
-                    for (i in 0..4) c.drawLine(15f * MM, y + i * gap, w - 15f * MM, y + i * gap, line)
+                val side = if (corner) 0f else 15f * MM
+                var y = (if (corner) 6f else 22f) * MM
+                while (y + 4 * gap < h - (if (corner) 0f else 12f * MM)) {
+                    if (y + 4 * gap > r.top - 1f && y < r.bottom + 1f) for (i in 0..4) c.drawLine(side, y + i * gap, w - side, y + i * gap, line)
                     y += 4 * gap + 13f * MM
                 }
             }
@@ -244,14 +320,14 @@ class PageRenderer(private val assets: AssetStore, private val forPdf: Boolean =
         }
     }
 
-    private fun grid(c: Canvas, r: RectF, w: Float, h: Float, step: Float) {
+    private fun grid(c: Canvas, r: RectF, w: Float, h: Float, step: Float, corner: Boolean) {
         line.strokeWidth = 0.5f
-        var x = (w % step) / 2
+        var x = if (corner) 0f else (w % step) / 2
         while (x < w) {
             if (x > r.left - 1 && x < r.right + 1) c.drawLine(x, 0f, x, h, line)
             x += step
         }
-        var y = (h % step) / 2
+        var y = if (corner) 0f else (h % step) / 2
         while (y < h) {
             if (y > r.top - 1 && y < r.bottom + 1) c.drawLine(0f, y, w, y, line)
             y += step

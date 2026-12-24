@@ -30,26 +30,35 @@ L'interfaccia è in italiano, inglese e russo: segue la lingua del tablet, oppur
 ### Scrittura
 - Cinque strumenti: stilografica, penna a sfera, pennello, matita ed evidenziatore, con colori e spessori propri e sensibilità alla pressione regolabile.
 - **L'evidenziatore si aggancia alle righe di testo dei PDF**, per sottolineare in modo pulito.
-- Riconoscimento delle forme: fermati a fine tratto e linee, triangoli, quadrilateri ed ellissi diventano perfetti.
-- Gomma a tratto intero o precisa. **Premi forte per cancellare**: mentre scrivi, schiaccia la punta e la penna diventa gomma finché non la alzi (la forza necessaria si regola). Lazo per selezionare, spostare, copiare e duplicare, annulla e ripeti.
+- Riconoscimento delle forme: fermati a fine tratto e linee, triangoli, quadrilateri ed ellissi diventano perfetti. Le figure possono essere tratteggiate, punteggiate e colorate all'interno.
+- **Righello con goniometro**: disegni lungo il bordo e leggi la lunghezza in centimetri; ruotandolo con due dita misuri gli angoli.
+- Gomma a tratto intero o precisa. **Premi forte per cancellare**: mentre scrivi, schiaccia la punta e la penna diventa gomma finché non la alzi (la forza necessaria si regola). **Scarabocchia sopra una parola per cancellarla**. Lazo per selezionare, spostare, copiare e duplicare, annulla e ripeti.
+- **Nastro**: copre le risposte per ripassare; un tocco le scopre, un altro le ricopre.
 - Caselle di testo, immagini e puntatore laser.
 - **La tua scrittura**: se vuoi, Stilo impara come scrivi leggendo le note che hai già, senza fogli da compilare. Quando incolli un testo copiato altrove lo può riscrivere con la tua calligrafia, sulle righe del foglio. Più scrivi, più ti somiglia. Si accende nelle impostazioni.
+- **Da scrittura a testo**: selezioni con il lazo ciò che hai scritto e diventa una casella di testo, che puoi correggere prima di confermare.
 - **Lente**: una finestra ingrandita in basso per scrivere in piccolo con calligrafia grande.
 - Pulsanti della penna configurabili (gomma o lazo finché premuto, alterna penna e gomma, annulla), blocco del palmo e scrittura anche con il dito.
 
 ### Quaderni e PDF
 - Carta bianca, a righe, a quadretti da 5 o 4 mm, puntinata, Cornell, pentagramma e settimanale, in bianco, avorio o notte.
-- Formato A4 verticale, A4 orizzontale o 16:10.
-- Importazione di PDF da annotare, con **i link del PDF funzionanti** e **ricerca nel testo** del PDF e delle caselle di testo.
+- Formato A4 verticale, A4 orizzontale, 16:10 o **foglio infinito**, che si allarga da ogni lato mentre scrivi.
+- Importazione di PDF da annotare, anche tanti insieme, con **i link del PDF funzionanti** e **ricerca nel testo** del PDF, delle caselle di testo e, se vuoi, **della scrittura a mano**.
+- **Scansione con la fotocamera**: fotografi un foglio, Stilo ne trova i bordi, lo raddrizza e ne sbianca la carta. Diventa una pagina su cui scrivere o un'immagine.
+- **Sommario** del quaderno, con voci su tre livelli.
 - Pannello delle pagine con miniature, segnalibri, riordino, duplicazione e cambio della carta.
 - Più quaderni aperti insieme, in schede.
 - Doppio tocco per adattare la pagina allo schermo.
+- **Schermo intero**: spariscono le barre e accanto al foglio restano penna, evidenziatore, gomma, lazo e colori.
 - Esportazione e condivisione come PDF o della singola pagina.
 
 ### Libreria
 - Cartelle e sottocartelle colorate, preferiti, recenti e cestino (30 giorni).
-- Copertine con anteprima della prima pagina, ricerca per titolo, ordinamento per data di creazione o per titolo.
-- Tema chiaro, scuro o di sistema.
+- **Ricerca in tutte le note**: titoli, testo digitato, PDF e, se vuoi, scrittura a mano. Un tocco apre la pagina con la parola evidenziata.
+- Copertine con anteprima della prima pagina, ordinamento per data di creazione, ultima modifica o titolo.
+- Selezione di più quaderni, per spostarli o buttarli insieme.
+- **Nota rapida** anche dalla schermata Home, tenendo premuta l'icona di Stilo.
+- Interfaccia Material 3 con i colori presi dallo sfondo del dispositivo (Material You, da Android 12), in chiaro o in scuro.
 - Lingua: italiano, English, русский.
 
 ### Backup
@@ -93,13 +102,14 @@ Ogni push su `main` viene compilato e testato da GitHub Actions; l'APK di debug 
 
 ## Com'è fatto
 
-Kotlin e Jetpack Compose per l'interfaccia, [AndroidX Ink](https://developer.android.com/jetpack/androidx/releases/ink) per il disegno dei tratti a bassa latenza, `PdfRenderer` per i PDF, [ML Kit](https://developers.google.com/ml-kit/vision/digital-ink-recognition) per leggere la scrittura, OkHttp e WorkManager per Nextcloud.
+Kotlin e Jetpack Compose con Material 3 per l'interfaccia, [AndroidX Ink](https://developer.android.com/jetpack/androidx/releases/ink) per il disegno dei tratti a bassa latenza, `PdfRenderer` per i PDF, [ML Kit](https://developers.google.com/ml-kit/vision/digital-ink-recognition) per leggere la scrittura, OkHttp e WorkManager per Nextcloud.
 
 ```
 app/src/main/java/com/matteo/stilo/
 ├── data/     modello dei quaderni, salvataggio, backup, Nextcloud, importazione da Notein
-├── ink/      motore dell'inchiostro, disegno delle pagine, riconoscimento delle forme, scrittura imparata
-├── editor/   superficie di scrittura, documento, lente, testo dei PDF
+├── ink/      motore dell'inchiostro, disegno delle pagine, riconoscimento delle forme, scrittura imparata e letta
+├── editor/   superficie di scrittura, documento, lente, righello, ricerca, testo dei PDF
+├── scan/     dalla foto di un foglio a una pagina dritta
 └── ui/       schermate in Compose: libreria, editor, strumenti, finestre
 ```
 
@@ -109,9 +119,11 @@ I testi dell'interfaccia sono in `app/src/main/res/values/strings.xml` (inglese,
 
 ## Privacy
 
-Stilo usa internet solo per il backup su Nextcloud, verso il server che inserisci tu, per il controllo degli aggiornamenti, che legge le release di questo repository su GitHub e si può spegnere, e per la scrittura imparata, se la accendi. Stilo non raccoglie statistiche e non ha pubblicità o tracciamenti. La password di Nextcloud è cifrata con una chiave del sistema Android e non finisce nei backup di Google.
+Stilo usa internet solo per il backup su Nextcloud, verso il server che inserisci tu, per il controllo degli aggiornamenti, che legge le release di questo repository su GitHub e si può spegnere, e per il riconoscimento della scrittura, se lo accendi. Stilo non raccoglie statistiche e non ha pubblicità o tracciamenti. La password di Nextcloud è cifrata con una chiave del sistema Android e non finisce nei backup di Google.
 
-La scrittura si impara sul dispositivo: le note e la calligrafia non vengono inviate a nessuno e finiscono solo nei tuoi backup. Per leggere le parole Stilo usa ML Kit di Google, un componente non libero, che si avvia solo se accendi la funzione: la prima volta scarica il modello della lingua (circa 20 MB) e può inviare a Google dati tecnici sul suo funzionamento. "Dimentica la mia scrittura" cancella tutto ciò che è stato imparato.
+La scrittura si impara sul dispositivo: le note e la calligrafia non vengono inviate a nessuno e finiscono solo nei tuoi backup. Anche la ricerca nella scrittura e la conversione in testo lavorano sul dispositivo; il testo letto resta lì e non entra nei backup. Per leggere le parole Stilo usa ML Kit di Google, un componente non libero, che si avvia solo se accendi una di queste funzioni: la prima volta scarica il modello della lingua (circa 20 MB) e può inviare a Google dati tecnici sul suo funzionamento. "Dimentica la mia scrittura" cancella tutto ciò che è stato imparato.
+
+Per la scansione Stilo apre l'app fotocamera del tablet e non chiede il permesso di usare la fotocamera; la foto si elabora sul dispositivo.
 
 ## Contribuire
 
@@ -127,4 +139,4 @@ Notein è un marchio dei rispettivi proprietari. Stilo non è affiliato a Notein
 
 ### In English
 
-Stilo is a free, open-source handwriting and PDF annotation app for Android tablets (Android 10+), built around the stylus: pressure-sensitive pens, a highlighter that snaps to PDF text, shape recognition, a magnifier writing window, nested folders, tabs, zip backups, automatic backups to your own Nextcloud server, in-app updates from GitHub releases, and an importer that turns Notein backups into editable notebooks. The interface is available in English, Italian and Russian, and new translations are welcome (`app/src/main/res/values-xx/strings.xml`). Licensed under GPL-3.0.
+Stilo is a free, open-source handwriting and PDF annotation app for Android tablets (Android 10+), built around the stylus: pressure-sensitive pens, a highlighter that snaps to PDF text, shape recognition, a ruler with a protractor, study tape, scribble to erase, handwriting search and conversion to text, sheet scanning, endless sheets, a magnifier writing window, nested folders, tabs, zip backups, automatic backups to your own Nextcloud server, in-app updates from GitHub releases, and an importer that turns Notein backups into editable notebooks. The interface is available in English, Italian and Russian, and new translations are welcome (`app/src/main/res/values-xx/strings.xml`). Licensed under GPL-3.0.

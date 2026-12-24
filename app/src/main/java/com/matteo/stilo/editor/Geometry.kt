@@ -143,6 +143,10 @@ object Geometry {
         return inside / total
     }
 
+    /** Se il nastro [s] copre il punto. */
+    fun covers(s: InkStroke, x: Float, y: Float): Boolean =
+        if (s.closed) contains(outline(s), x, y) else distToSegment(x, y, s.x(0), s.y(0), s.x(1), s.y(1)) <= s.size / 2
+
     /** Il contorno di un tratto come coppie x, y. */
     fun outline(s: InkStroke) = FloatArray(s.count * 2) { if (it % 2 == 0) s.x(it / 2) else s.y(it / 2) }
 

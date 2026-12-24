@@ -135,7 +135,7 @@ object DemoSeed {
             val meta = repo.get(id) ?: continue
             val doc = NoteDocument(repo, meta)
             val first = doc.pages.firstOrNull() ?: continue
-            runCatching { repo.saveThumb(id, doc.renderImage(first, NoteDocument.PREVIEW_WIDTH)) }
+            runCatching { repo.saveThumb(id, doc.renderImage(first) { NoteDocument.PREVIEW_WIDTH }) }
             doc.pdfText.close()
             doc.assets.close()
         }
@@ -151,7 +151,7 @@ object DemoSeed {
             val preset = defaults.preset(kind)
             InkStroke(
                 newItemId(), kind, c, o.num("w") ?: preset.width, preset.sensitivity, preset.smoothing, 0f, pts,
-                shape = o.flag("shape"), closed = o.flag("closed"),
+                shape = o.flag("shape"), closed = o.flag("closed"), tape = o.flag("tape"),
             ).also { it.bounds }
         }.onFailure { Log.w(TAG, "Tratto scartato", it) }.getOrNull()
     }

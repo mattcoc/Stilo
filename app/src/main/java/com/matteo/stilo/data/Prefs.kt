@@ -11,7 +11,7 @@ import com.matteo.stilo.R
 import com.matteo.stilo.str
 
 @Serializable
-enum class Tool { PEN, ERASER, LASSO, SHAPE, TEXT, LASER, HAND }
+enum class Tool { PEN, ERASER, LASSO, SHAPE, TEXT, LASER, HAND, TAPE }
 
 @Serializable
 enum class EraserMode(@StringRes private val res: Int) {
@@ -90,6 +90,12 @@ data class Settings(
     /** Pressione (in %) oltre la quale la penna cancella. */
     val pressureEraseLevel: Int = 85,
     val shape: ShapeKind = ShapeKind.LINE,
+    val shapeStyle: LineStyle = LineStyle.SOLID,
+    val shapeFill: ShapeFill = ShapeFill.NONE,
+    val tapeColor: Int = 0,
+    val tapeSize: Int = 1,
+    /** Il nastro copre un riquadro invece di una striscia. */
+    val tapeBox: Boolean = false,
     val textSize: Float = 16f,
     val textColor: Int = rgb(0x171B2B),
     val textBold: Boolean = false,
@@ -97,13 +103,26 @@ data class Settings(
     val palmGuard: Boolean = true,
     val fingerTapUndo: Boolean = true,
     val holdToShape: Boolean = true,
+    val scribbleErase: Boolean = true,
+    /** Il righello è già stato spiegato. */
+    val rulerKnown: Boolean = false,
     val primaryButton: PenButtonAction = PenButtonAction.ERASE,
     val secondaryButton: PenButtonAction = PenButtonAction.UNDO,
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    /** Material You: i colori dell'interfaccia vengono dallo sfondo del dispositivo. */
+    val wallpaperColors: Boolean = true,
     val sortByName: Boolean = false,
+    /** Ordina per ultima modifica invece che per data di creazione. */
+    val sortByChange: Boolean = false,
+    /** Si è già scritto con una penna, o si è già proposto di scrivere con il dito. */
+    val fingerOffered: Boolean = false,
+    /** I gesti sono già stati presentati. */
+    val tipsSeen: Boolean = false,
     val autoUpdates: Boolean = true,
     /** Impara la scrittura dalle note, per poter scrivere il testo incollato con la stessa mano. */
     val learnHand: Boolean = false,
+    /** Se il riconoscitore può leggere la scrittura per cercarla e convertirla; null = l'utente non ha ancora scelto. */
+    val readInk: Boolean? = null,
     val lastTemplate: PaperTemplate = PaperTemplate.LINES,
     val lastTone: PaperTone = PaperTone.WHITE,
     val lastFormat: PageFormat = PageFormat.A4,
@@ -124,8 +143,15 @@ data class Settings(
         PenKind.HIGHLIGHTER -> copy(highlighter = p)
     }
 
+    /** Chi fa imparare la scrittura ha già accettato il riconoscitore, a meno che non l'abbia escluso qui. */
+    val canRead: Boolean get() = readInk ?: learnHand
+
     val eraserRadius: Float get() = floatArrayOf(4f, 9f, 18f)[eraserSize.coerceIn(0, 2)]
 }
+
+/** Colori e altezze (in punti) del nastro. */
+val TapeColors = listOf(rgb(0xF2C14E), rgb(0x8CC9A1), rgb(0x86B7E3), rgb(0xE79AB1), rgb(0xB4A2DB))
+val TapeSizes = listOf(14f, 22f, 34f)
 
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("stilo", Context.MODE_PRIVATE)

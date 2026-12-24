@@ -2,8 +2,6 @@ package com.matteo.stilo.data
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
@@ -11,16 +9,13 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.text.Html
 import android.util.Log
-import com.matteo.stilo.ink.AssetStore
 import com.matteo.stilo.ink.InkEngine
-import com.matteo.stilo.ink.PageRenderer
 import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
 import java.util.zip.ZipInputStream
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -238,7 +233,7 @@ class NoteinImport(private val context: Context, private val repo: Repository, p
             parents[id] = folder
             fresh += id
             if (existing == null) added++ else updated++
-            runCatching { thumbnail(id, pages[0].first, pages[0].second) }.onFailure { Log.w(TAG, "Copertina non creata", it) }
+            runCatching { repo.makeThumb(id, pages[0].first, pages[0].second) }.onFailure { Log.w(TAG, "Copertina non creata", it) }
         }
 
         /**
@@ -340,24 +335,6 @@ class NoteinImport(private val context: Context, private val repo: Repository, p
             if (lossy > 0) lines += plural(R.plurals.notein_lossy, lossy, lossy)
             return lines.joinToString("\n")
         }
-
-
-        private fun thumbnail(id: String, page: PageMeta, items: List<PageItem>) {
-            val store = AssetStore(repo.assetsDir(id))
-            try {
-                val k = THUMB_WIDTH / page.width
-                val bmp = Bitmap.createBitmap(THUMB_WIDTH, (page.height * k).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(bmp)
-                canvas.scale(k, k)
-                val renderer = PageRenderer(store)
-                renderer.drawPaper(canvas, page, RectF(0f, 0f, page.width, page.height))
-                if (page.pdfAsset != null) store.drawPdf(page, bmp, Matrix().apply { setScale(k, k) })
-                renderer.drawItems(canvas, page, items, null)
-                repo.saveThumb(id, bmp)
-            } finally {
-                store.close()
-            }
-        }
     }
 
     /** Lettura del database di una nota. */
@@ -438,6 +415,7 @@ class NoteinImport(private val context: Context, private val repo: Repository, p
                     items = items.map { it.transformed(m, 1f, 0f) }
                 }
                 meta = meta.copy(width = maxOf(meta.width, u.right + dx + MARGIN), height = maxOf(meta.height, u.bottom + dy + MARGIN))
+                if (meta.pdfAsset == null && meta.template.repeats) meta = meta.copy(endless = true, fromCorner = true)
             }
             return meta to items
         }
@@ -642,7 +620,6 @@ class NoteinImport(private val context: Context, private val repo: Repository, p
         /** Forme di Notein: 0 spezzata, 1 triangolo, 3 rettangolo, 6 ellisse (4 punti sugli assi), 7 e 19 linee. */
         private const val SHAPE_ELLIPSE = 6
         private val SHAPE_POLYGONS = setOf(1, 2, 3, 4, 5)
-        private const val THUMB_WIDTH = 480
         private const val BLACK = 0xFF000000.toInt()
         private val UNSUPPORTED = listOf("QuoteEntity", "TableBlockEntity", "GlyphEntity", "AudioFileEntity", "HyperLinkEntity", "CommentEntity")
         private val STYLE = Regex("(?is)<style.*?</style>")

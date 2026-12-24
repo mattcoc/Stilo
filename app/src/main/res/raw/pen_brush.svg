@@ -1,0 +1,15 @@
+<svg width="40" height="64" viewBox="0 0 40 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Penna/Pennello">
+<path id="ink setole" d="M20 1C20.7 5.4 26.2 8.2 26.2 13.4C26.2 15.4 25.4 16.8 24.8 18H15.2C14.6 16.8 13.8 15.4 13.8 13.4C13.8 8.2 19.3 5.4 20 1Z" fill="#1A1F33"/>
+<path id="setole luce" d="M19.2 5.20001C18 7.60001 15.8 9.60001 15.8 13.2C15.8 14.8 16.4 16.6 16.8 18H18.6C18 15 17.8 10 19.2 5.20001Z" fill="white" fill-opacity="0.36"/>
+<path id="setole ombra" d="M20.9 5C22.2 7.8 26.2 9.4 26.2 13.4C26.2 15.4 25.4 16.8 24.8 18H22.2C23.4 14 22.8 9 20.9 5Z" fill="#0B1020" fill-opacity="0.2"/>
+<path id="setole bordo" d="M20 1C20.7 5.4 26.2 8.2 26.2 13.4C26.2 15.4 25.4 16.8 24.8 18H15.2C14.6 16.8 13.8 15.4 13.8 13.4C13.8 8.2 19.3 5.4 20 1Z" stroke-width="0.8" stroke-linejoin="round" stroke="white" stroke-opacity="0.5"/>
+<path id="ghiera" d="M13.75 18C13.75 17.3333 14.0833 17 14.75 17H25.25C25.9167 17 26.25 17.3333 26.25 18L26.75 27.5H13.25L13.75 18Z" fill="#C6CDDA"/>
+<path id="ghiera luce" d="M15.5 17.4H18L17.84 27.5H15.14L15.5 17.4Z" fill="white" fill-opacity="0.8"/>
+<path id="ghiera ombra" d="M22.5 17.4H26.25L26.75 27.5H22.7L22.5 17.4Z" fill="#0B1020" fill-opacity="0.26"/>
+<path id="ghiera righe" d="M13.7 20H26.3V21H13.7V20ZM13.5 23.6H26.5V24.6H13.5V23.6Z" fill="#3E475E" fill-opacity="0.4"/>
+<path id="manico" d="M13.3 27.5H26.7C26.9 34 28 44 28 64H12C12 44 13.1 34 13.3 27.5Z" fill="#C2573F"/>
+<path id="manico luce" d="M15.2 27.5H17.8C17.6 34 17.4 44 17.4 64H14.2C14.2 44 15 34 15.2 27.5Z" fill="white" fill-opacity="0.32"/>
+<path id="manico ombra" d="M22.7 27.5H26.7C26.9 34 28 44 28 64H23.2C23.2 44 22.9 34 22.7 27.5Z" fill="#0B1020" fill-opacity="0.2"/>
+</g>
+</svg>

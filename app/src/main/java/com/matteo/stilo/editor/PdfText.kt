@@ -36,6 +36,12 @@ class PdfText(private val assets: AssetStore) {
         return open(meta) { p, sx, sy -> searchPage(p, query, sx, sy) }.orEmpty()
     }
 
+    /** Tutto il testo stampato nella pagina. */
+    fun text(meta: PageMeta): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return ""
+        return open(meta) { p, _, _ -> textOf(p) }.orEmpty()
+    }
+
     fun links(meta: PageMeta): List<PdfLink> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return emptyList()
         return open(meta) { p, sx, sy -> linksOf(p, sx, sy) }.orEmpty()
@@ -72,6 +78,9 @@ class PdfText(private val assets: AssetStore) {
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     private fun searchPage(p: PdfRenderer.Page, query: String, sx: Float, sy: Float): List<List<RectF>> =
         p.searchText(query).map { m -> m.bounds.map { it.scaled(sx, sy) } }.filter { it.isNotEmpty() }
+
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private fun textOf(p: PdfRenderer.Page): String = p.textContents.joinToString("\n") { it.text }
 
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     private fun linksOf(p: PdfRenderer.Page, sx: Float, sy: Float): List<PdfLink> {

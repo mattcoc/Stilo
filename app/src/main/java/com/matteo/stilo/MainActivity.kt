@@ -14,6 +14,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -34,13 +36,22 @@ import com.matteo.stilo.ui.LocalExtras
 import com.matteo.stilo.ui.PenProbeScreen
 import com.matteo.stilo.ui.SettingsDialog
 import com.matteo.stilo.ui.StiloTheme
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
+import com.matteo.stilo.ui.SaveWarning
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as StiloApp
 
     private var openId by mutableStateOf<String?>(null)
-    private var pendingPdf by mutableStateOf<Uri?>(null)
+    private var pendingPdfs by mutableStateOf<List<Uri>>(emptyList())
     private var settingsOpen by mutableStateOf(false)
+    private var tipsOpen by mutableStateOf(false)
+    private var wantsNote by mutableStateOf(false)
+    /** Pagina e parola da mostrare aprendo un quaderno trovato dalla libreria. */
+    private var find by mutableStateOf<Pair<Int, String>?>(null)
     private var probeOpen by mutableStateOf(false)
     private var host: EditorHost? = null
 
@@ -76,9 +87,10 @@ class MainActivity : ComponentActivity() {
         tabs.addAll(prefs.getString(TABS, "").orEmpty().split(',').filter { it.isNotBlank() })
         openId = savedInstanceState?.getString(OPEN)
         if (savedInstanceState == null) readIntent(intent)
+        addShortcuts()
 
         setContent {
-            StiloTheme(app.settings.value.theme) {
+            StiloTheme(app.settings.value.theme, app.settings.value.wallpaperColors) {
                 val dark = LocalExtras.current.dark
                 LaunchedEffect(dark) {
                     val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
@@ -94,13 +106,19 @@ class MainActivity : ComponentActivity() {
                     app.updater.confirmShown()
                 }
 
-                LaunchedEffect(pendingPdf, library.ready) {
-                    val uri = pendingPdf ?: return@LaunchedEffect
-                    if (!library.ready) return@LaunchedEffect
-                    runCatching { app.repo.importPdf(uri, null) }
-                        .onSuccess { open(it.id) }
-                        .onFailure { toast(str(R.string.pdf_open_failed)) }
-                    pendingPdf = null
+                LaunchedEffect(pendingPdfs, library.ready) {
+                    val uris = pendingPdfs
+                    if (uris.isEmpty() || !library.ready) return@LaunchedEffect
+                    val (made, message) = app.repo.importPdfs(uris, null)
+                    if (uris.size > 1) openId = null else made.forEach { open(it.id) }
+                    if (message != null) toast(message)
+                    pendingPdfs = emptyList()
+                }
+
+                LaunchedEffect(wantsNote, library.ready) {
+                    if (!wantsNote || !library.ready) return@LaunchedEffect
+                    wantsNote = false
+                    open(app.quickNote())
                 }
 
                 LaunchedEffect(library.notebooks, library.ready) {
@@ -112,12 +130,30 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     if (library.ready) {
                         val current = openId?.takeIf { id -> library.notebooks.any { it.id == id } }
+                        val screens = rememberSaveableStateHolder()
                         AnimatedContent(
                             current, label = "screen",
-                            transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(140)) },
+                            transitionSpec = {
+                                // Si muove solo la libreria: il foglio deve essere subito pronto per la penna.
+                                when {
+                                    initialState == null -> fadeIn(tween(200)) togetherWith fadeOut(tween(160)) + scaleOut(tween(260), 1.07f)
+                                    targetState == null -> fadeIn(tween(220)) + scaleIn(tween(280), 1.07f) togetherWith fadeOut(tween(140))
+                                    else -> fadeIn(tween(200)) togetherWith fadeOut(tween(140))
+                                }
+                            },
                         ) { id ->
                             if (id == null) {
-                                LibraryScreen(app, library, onOpen = { open(it) }, onSettings = { settingsOpen = true })
+                                // Chiuso un quaderno si torna alla cartella, al punto e alla ricerca di prima.
+                                screens.SaveableStateProvider("library") {
+                                    LibraryScreen(
+                                        app, library, onOpen = { open(it) },
+                                        onFind = { book, page, text ->
+                                            find = page to text
+                                            open(book)
+                                        },
+                                        onSettings = { settingsOpen = true },
+                                    )
+                                }
                             } else {
                                 val titles = library.notebooks.associate { it.id to it.title }
                                 EditorScreen(
@@ -127,20 +163,32 @@ class MainActivity : ComponentActivity() {
                                     onCloseTab = { closeTab(it) },
                                     onHost = { new, old -> if (new != null || host === old) host = new },
                                     onSettings = { settingsOpen = true },
+                                    onTips = {
+                                        tipsOpen = true
+                                        settingsOpen = true
+                                    },
                                     onClose = { openId = null },
+                                    find = find,
+                                    onFound = { find = null },
                                 )
                             }
                         }
                     }
                     if (settingsOpen) {
                         SettingsDialog(
-                            app, inEditor = openId != null, onDismiss = { settingsOpen = false },
+                            app, inEditor = openId != null, tips = tipsOpen,
+                            onDismiss = {
+                                settingsOpen = false
+                                tipsOpen = false
+                            },
                             onProbe = { settingsOpen = false; probeOpen = true },
                         )
                     }
                     if (probeOpen) PenProbeScreen(app.settings, { keyProbe = it }) { probeOpen = false }
                     LaunchedEffect(probeOpen) { if (!probeOpen) host?.reclaimFocus() }
-                    if (pendingPdf != null) BusyOverlay(str(R.string.importing_pdf))
+                    if (pendingPdfs.isNotEmpty()) BusyOverlay(str(R.string.importing_pdf))
+                    val saveFailed by app.repo.saveFailed.collectAsState()
+                    SaveWarning(saveFailed) { app.repo.retry() }
                 }
             }
         }
@@ -154,12 +202,22 @@ class MainActivity : ComponentActivity() {
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     private fun readIntent(intent: Intent?) {
-        val uri = when (intent?.action) {
-            Intent.ACTION_VIEW -> intent.data
-            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
-            else -> null
+        // Riaperta dalle app recenti riceve di nuovo la richiesta con cui era nata, già eseguita.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        when (intent.action) {
+            Intent.ACTION_VIEW -> pendingPdfs = listOfNotNull(intent.data)
+            Intent.ACTION_SEND -> pendingPdfs = listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> pendingPdfs = IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            QUICK_NOTE -> wantsNote = true
         }
-        if (uri != null) pendingPdf = uri
+    }
+
+    /** Tenendo premuta l'icona di Stilo si comincia subito una nota rapida. */
+    private fun addShortcuts() {
+        val note = ShortcutInfoCompat.Builder(this, "note").setShortLabel(str(R.string.quick_note))
+            .setIcon(IconCompat.createWithResource(this, R.drawable.ic_quick_note))
+            .setIntent(Intent(this, MainActivity::class.java).setAction(QUICK_NOTE)).build()
+        runCatching { ShortcutManagerCompat.setDynamicShortcuts(this, listOf(note)) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -186,6 +244,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val OPEN = "open"
+        const val QUICK_NOTE = "com.matteo.stilo.QUICK_NOTE"
         const val TABS = "tabs"
         const val MAX_TABS = 8
     }

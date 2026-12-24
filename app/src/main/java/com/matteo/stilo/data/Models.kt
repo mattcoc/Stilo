@@ -20,6 +20,21 @@ enum class PaperTemplate(@StringRes private val res: Int) {
     WEEK(R.string.paper_week);
 
     val label: String get() = str(res)
+
+    /**
+     * Ogni quanti millimetri si ripete il disegno. Un foglio infinito cresce a multipli di questa misura,
+     * così le righe restano dov'erano. Zero se il disegno vale solo per una pagina intera.
+     */
+    val period: Float
+        get() = when (this) {
+            BLANK -> 1f
+            LINES -> 8f
+            GRID5, DOTS -> 5f
+            GRID4 -> 4f
+            MUSIC -> 21f
+            CORNELL, WEEK -> 0f
+        }
+    val repeats: Boolean get() = period > 0f
 }
 
 @Serializable
@@ -35,7 +50,8 @@ enum class PaperTone(@StringRes private val res: Int, val paper: Int, val line: 
 enum class PageFormat(@StringRes private val res: Int, val w: Float, val h: Float) {
     A4(R.string.format_a4, 595f, 842f),
     A4_LAND(R.string.format_a4_land, 842f, 595f),
-    SCREEN(R.string.format_screen, 842f, 526f);
+    SCREEN(R.string.format_screen, 842f, 526f),
+    ENDLESS(R.string.format_endless, 1522f, 1275f);
 
     val label: String get() = str(res)
 }
@@ -56,7 +72,31 @@ data class PageMeta(
     val pdfAsset: String? = null,
     val pdfIndex: Int = -1,
     val bookmarked: Boolean = false,
-)
+    /** Voce del sommario che porta a questa pagina e quanto è rientrata; null se non c'è. */
+    val heading: String? = null,
+    val level: Int = 0,
+    /** Foglio infinito: si allarga quando si scrive vicino a un bordo. */
+    val endless: Boolean = false,
+    /** Righe e quadretti partono dall'angolo e non lasciano margini, com'è nei fogli nati infiniti. */
+    val fromCorner: Boolean = false,
+    /** Punto che si stava guardando in un foglio infinito, per riaprirlo lì. */
+    val focusX: Float? = null,
+    val focusY: Float? = null,
+) {
+    /** Larghezza di riferimento per zoom e testi: un foglio infinito non rimpicciolisce tutto allargandosi. */
+    val span: Float get() = if (endless) minOf(width, PageFormat.A4_LAND.w) else width
+
+    companion object {
+        /** Il lato più lungo che un PDF può avere, quindi anche un foglio infinito: circa cinque metri. */
+        const val MAX_SIDE = 14_400f
+
+        fun of(format: PageFormat, template: PaperTemplate, tone: PaperTone): PageMeta {
+            val endless = format == PageFormat.ENDLESS
+            val paper = if (endless && !template.repeats) PaperTemplate.LINES else template
+            return PageMeta(newId(), format.w, format.h, paper, tone, endless = endless, fromCorner = endless)
+        }
+    }
+}
 
 @Serializable
 data class NotebookMeta(

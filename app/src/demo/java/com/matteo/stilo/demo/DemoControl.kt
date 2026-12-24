@@ -20,6 +20,7 @@ class DemoControl : BroadcastReceiver() {
         val done = runCatching {
             when (intent.getStringExtra("cmd")) {
                 "theme" -> app.settings.update { it.copy(theme = ThemeMode.valueOf(value)) }
+                "wallpaper" -> app.settings.update { it.copy(wallpaperColors = value.toBoolean()) }
                 "tool" -> app.settings.update { it.copy(tool = Tool.valueOf(value)) }
                 "pen" -> app.settings.update { it.copy(tool = Tool.PEN, pen = PenKind.valueOf(value)) }
                 "color" -> app.settings.update { s -> s.withPreset(s.pen, s.preset(s.pen).copy(colorIndex = value.toInt())) }
