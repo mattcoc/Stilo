@@ -36,6 +36,7 @@ class HandwritingTest {
         't' to "0.15,-1.5 .15,-.15 .4,0/-.15,-1 .45,-1",
         'u' to "0,-1 0,-.2 .35,0 .7,-.3 .7,-1 .7,0",
         'v' to "0,-1 .35,0 .75,-1",
+        ':' to "0.1,-.72 .14,-.67/.04,-.08 .08,-.03",
     )
     private val xh = 7f
     private val s = InkStroke.STRIDE
@@ -217,6 +218,23 @@ class HandwritingTest {
     fun `la punteggiatura mai vista non lascia buchi`() {
         val r = HandSynth(learn(lines)).write("la mela, (due) uova: molto \"vuoto\"?!", sheet, sheet, 1)
         assertTrue("mancano ${r.missing}", r.missing.isEmpty())
+    }
+
+    @Test
+    fun `i segni saltati dalla lettura non finiscono nel testo`() {
+        // Succede davvero: la i di «Polinomi» o i due punti dopo «Domani» non si leggono, ma l'inchiostro c'è.
+        val written = lines + "poinomi domani:"
+        val ink = page(written)
+        val exact = oracle(written, ink)
+        val hasty = InkRecognizer { st, w, h -> exact.read(st, w, h).map { it.replace("poinomi", "ponomi").replace(":", "") } }
+        val style = HandStyle().with("p", runBlocking { HandReader.learn(ink, "p", HandStyle(), hasty) })
+        assertTrue(style.words.map { it.text }.containsAll(listOf("ponomi", "domani")))
+        val synth = HandSynth(style)
+        for (word in listOf("sono", "comuni", "domani")) for (seed in 1L..100L) {
+            assertEquals("$word $seed", count(word), synth.write(word, sheet, sheet, seed).pages.single().size)
+        }
+        // Se di una lettera c'è solo l'esempio sporco, si usa quello: un vuoto sarebbe peggio.
+        assertTrue(HandSynth(HandStyle(style.words.filter { it.text == "domani" })).canWrite('i'))
     }
 
     @Test

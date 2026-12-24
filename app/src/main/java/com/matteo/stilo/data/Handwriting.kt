@@ -29,7 +29,13 @@ class HandWord(
     val size: Float,
     /** Spazio prima della parola seguente, in unità della x; -1 se non c'è. */
     val space: Float,
-)
+) {
+    /** I pezzi di tratto della lettera [i]. */
+    fun inkOf(i: Int): List<FloatArray> = strokes.mapIndexedNotNull { k, s ->
+        val from = owner[k].indexOf(i)
+        if (from < 0) null else s.copyOfRange(from * InkStroke.STRIDE, (owner[k].lastIndexOf(i) + 1) * InkStroke.STRIDE)
+    }
+}
 
 /** La scrittura imparata finora. Immutabile: ogni aggiunta ne crea una nuova. */
 class HandStyle(val words: List<HandWord> = emptyList()) {

@@ -8,6 +8,10 @@ plugins {
 // Senza la proprietà la build resta identica e il codice in src/demo non viene compilato.
 val demo = providers.gradleProperty("stilo.demo").orNull == "true"
 
+// Cartella con la chiave delle release (stilo.jks, stilo.lineage, password.txt), fuori dal repository:
+// si indica con stilo.signing in ~/.gradle/gradle.properties. Senza, la release usa la chiave di debug.
+val signing = providers.gradleProperty("stilo.signing").orNull.takeUnless { demo }
+
 android {
     namespace = "com.matteo.stilo"
     compileSdk {
@@ -18,8 +22,8 @@ android {
         applicationId = "com.matteo.stilo"
         minSdk = 29
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.2.1"
+        versionCode = 8
+        versionName = "1.2.2"
         // Da dove arrivano gli aggiornamenti: le release di questo repository GitHub.
         // Chi pubblica un fork può indicare il proprio con -Pstilo.updateRepo=utente/repo, o "" per spegnerli.
         val updateRepo = if (demo) "" else providers.gradleProperty("stilo.updateRepo").getOrElse("mattcoc/Stilo")
@@ -33,9 +37,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // App personale: firmata con la chiave di debug di questo PC, così gli aggiornamenti
-            // si installano sopra la versione precedente senza perdere le note.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (signing == null) signingConfigs.getByName("debug") else null
         }
     }
     compileOptions {
@@ -68,6 +70,24 @@ android {
             getByName("debug").manifest.srcFile("src/demo/AndroidManifest.xml")
         }
     }
+}
+
+// Fino alla 1.2.1 Stilo era firmata con una chiave di debug. stilo.lineage dimostra ad Android che la chiave
+// nuova la sostituisce, così l'aggiornamento si installa senza perdere le note. Gradle non lo sa fare: ci pensa apksigner.
+if (signing != null) {
+    val signRelease = tasks.register<JavaExec>("signRelease") {
+        dependsOn("packageRelease")
+        val apk = layout.buildDirectory.dir("outputs/apk/release").get()
+        classpath(androidComponents.sdkComponents.sdkDirectory.map { it.file("build-tools/${android.buildToolsVersion}/lib/apksigner.jar") })
+        mainClass = "com.android.apksigner.ApkSignerTool"
+        args(
+            "sign", "--ks", "$signing/stilo.jks", "--ks-pass", "file:$signing/password.txt",
+            "--lineage", "$signing/stilo.lineage", "--rotation-min-sdk-version", "28",
+            "--v1-signing-enabled", "false", "--v2-signing-enabled", "false",
+            "--in", apk.file("app-release-unsigned.apk"), "--out", apk.file("app-release.apk"),
+        )
+    }
+    tasks.matching { it.name == "assembleRelease" }.configureEach { dependsOn(signRelease) }
 }
 
 kotlin {

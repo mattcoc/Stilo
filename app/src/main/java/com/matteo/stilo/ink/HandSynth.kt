@@ -47,12 +47,19 @@ class HandSynth(private val style: HandStyle) {
 
     private val index: Map<String, List<Chunk>> by lazy {
         val map = HashMap<String, MutableList<Chunk>>()
+        val dirty = ArrayList<Chunk>()
         for (w in style.words) {
             val n = w.text.length
             fun cut(i: Int) = i == 0 || i == n || (w.sure[i - 1] && w.sure[i])
+            val clean = BooleanArray(n) { HandSplit.isClean(w.text[it], w.inkOf(it)) }
             for (a in 0 until n) {
                 if (!cut(a)) continue
                 for (b in a + 1..n) {
+                    if (!clean[b - 1]) {
+                        // Una lettera con segni estranei rovina ogni pezzo che la contiene.
+                        if (b - a == 1 && cut(b) && w.sure[a]) dirty += Chunk(w, a, b)
+                        break
+                    }
                     val whole = a == 0 && b == n
                     if (b - a > MAX_CHUNK && !whole) continue
                     if (!cut(b) || (b - a == 1 && !w.sure[a])) continue
@@ -60,6 +67,8 @@ class HandSynth(private val style: HandStyle) {
                 }
             }
         }
+        // Meglio una lettera sporca che un vuoto, ma solo se non ce n'è nessuna pulita.
+        for (c in dirty) map.getOrPut(c.word.text.substring(c.from, c.to)) { arrayListOf(c) }
         if (map.isNotEmpty()) for ((c, w) in signs) if (c.toString() !in map) map[c.toString()] = arrayListOf(Chunk(w, 0, 1))
         map
     }

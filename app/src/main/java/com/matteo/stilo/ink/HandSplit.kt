@@ -68,6 +68,11 @@ object HandSplit {
     private const val TALL = 1.75f
     private const val DEEP = 0.7f
 
+    /** I tratti di una stessa lettera quasi si toccano; tra lettere diverse c'è più spazio. */
+    private const val TOUCH = 0.18f
+    /** Puntini e trattini volano via, ma non più di così. */
+    private const val MARK_REACH = 1.2f
+
     private val priors: Map<Char, Prior> = HashMap<Char, Prior>().apply {
         fun x(c: Char, w: Float, len: Float) = put(c, Prior(w, 1f, 0f, len))
         fun tall(c: Char, w: Float, len: Float) = put(c, Prior(w, TALL, 0f, len))
@@ -106,6 +111,55 @@ object HandSplit {
     fun sitsOnBaseline(c: Char): Boolean = plain(c).let { it in priors && it !in "gjpqyfQJ" }
 
     private fun cap(v: Float) = min(v, 9f)
+
+    /** Puntino o accento, sopra il corpo della lettera. */
+    private fun isDot(b: HandLines.Box) = max(b.w, b.h) < 0.65f && b.b < -0.95f
+
+    /** Trattino della t e della f. */
+    private fun isBar(b: HandLines.Box) = b.h < 0.45f && b.w > 0.2f && b.w > b.h * 1.4f && (b.t + b.b) / 2 in -1.6f..-0.6f
+
+    /**
+     * Se i [parts], in unità della x, sono solo la lettera [c]. [split] dà ogni tratto a qualcuno: quando la
+     * lettura salta un segno (i due punti in fondo, una i), quel segno finisce nella lettera accanto. Lo si
+     * riconosce perché è staccato dal resto, oppure perché i puntini o i trattini sono troppi.
+     */
+    fun isClean(c: Char, parts: List<FloatArray>): Boolean {
+        if (parts.size < 2 || !c.isLetterOrDigit() || plain(c) !in priors) return true
+        val accented = hasMark(c) && c !in "ij"
+        val (marks, body) = parts.partition { p ->
+            val b = HandLines.box(p)
+            hasMark(c) && isDot(b) || hasBar(c) && isBar(b) || accented && b.t > 0f && b.h < 0.65f
+        }
+        if (marks.size > (if (accented) 2 else 1)) return false
+        val far = body.drop(1).toMutableList()
+        val near = ArrayDeque(body.take(1))
+        while (near.isNotEmpty()) {
+            val p = near.removeFirst()
+            val touching = far.filter { gap(p, it) < TOUCH }
+            far.removeAll(touching)
+            near += touching
+        }
+        return far.isEmpty() && marks.all { m -> body.any { gap(m, it) < MARK_REACH } }
+    }
+
+    /** Distanza minima tra due tratti. */
+    private fun gap(a: FloatArray, b: FloatArray): Float = min(reach(a, b), reach(b, a))
+
+    /** Distanza minima dai punti di [a] ai segmenti di [b]. */
+    private fun reach(a: FloatArray, b: FloatArray): Float {
+        var best = Float.MAX_VALUE
+        for (i in a.indices step S) for (j in b.indices step S) {
+            val k = if (j + S < b.size) j + S else j
+            val dx = b[k] - b[j]
+            val dy = b[k + 1] - b[j + 1]
+            val px = a[i] - b[j]
+            val py = a[i + 1] - b[j + 1]
+            val d = dx * dx + dy * dy
+            val u = if (d == 0f) 0f else ((px * dx + py * dy) / d).coerceIn(0f, 1f)
+            best = min(best, hypot(px - u * dx, py - u * dy))
+        }
+        return best
+    }
 
     private class Marks(val stroke: Int, val cx: Float, val left: Float, val right: Float, val bar: Boolean, val dot: Boolean)
 
@@ -160,12 +214,10 @@ object HandSplit {
             val l = sx[k].min()
             val r = sx[k].max()
             val t = sy[k].min()
-            val b = sy[k].max()
-            val w = r - l
-            val h = b - t
+            val box = HandLines.Box(l, t, r, sy[k].max())
             val cx = (l + r) / 2
-            val small = wantsMark && max(w, h) < 0.65f && b < -0.95f
-            val bar = wantsBar && h < 0.45f && w > 0.2f && w > h * 1.4f && (t + b) / 2 in -1.6f..-0.6f && (l < right + 0.1f || main.isEmpty())
+            val small = wantsMark && isDot(box)
+            val bar = wantsBar && isBar(box) && (l < right + 0.1f || main.isEmpty())
             // Il trattino della t attraversa un'asta che sale più in alto; sopra un puntino non c'è nulla.
             val dot = small && !(bar && strokes.indices.any { q -> q != k && sx[q].indices.any { sx[q][it] in l..r && sy[q][it] < t - 0.1f } })
             val back = main.isNotEmpty() && cx < lastLeft - 0.1f && r < right - 0.5f
